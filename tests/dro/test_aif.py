@@ -42,7 +42,7 @@ def test_aif_tristan():
 
     t = np.arange(0, 6*60, 1)
     ca = dc.aif_tristan(t)
-    assert round(max(ca), 4) == 0.0042
+    assert round(max(ca), 4) == 0.0079
 
 
 

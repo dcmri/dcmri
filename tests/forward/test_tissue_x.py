@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from dcmri import TissueX
-from dcmri.core.module import InvalidConfig
+from dcmri.core.module import InvalidState
 
 
 def test_tissue_x(cls=TissueX):
@@ -12,11 +12,11 @@ def test_tissue_x(cls=TissueX):
         #     return
         try:
             instance = cls(**cnfg)
-        except InvalidConfig:
+        except InvalidState:
             return
 
         # print(cnfg)
-        data = instance.test_data()
+        data = instance._dummy_data()
         instance(data)
 
     cls.print_configs()
@@ -36,14 +36,14 @@ def test_tissue_x_instance():
     cnfg = {'t1_relaxation': 'lin', 't2_relaxation': None, 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'FF', 'kinetics': '2CX', 'baseline': 'literature'}
     try:
         model = TissueX(**cnfg)
-    except InvalidConfig as e:
+    except InvalidState as e:
         print(e)
         return
     
     model.print_inputs()
     model.print_outputs()
 
-    data = model.test_data()
+    data = model._dummy_data()
     results = model(data)
 
     plt.plot(results['tS'], results['S'][0, 0, :], 'ro')

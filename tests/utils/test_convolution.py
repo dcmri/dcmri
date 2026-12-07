@@ -2,7 +2,7 @@ import numpy as np
 from scipy.integrate import trapezoid
 
 import dcmri as dc
-from dcmri.utils import convolution
+from dcmri.functions_utils import convolution
 
 def test__tarray():
     assert np.array_equal(convolution._tarray(2), [0, 1])

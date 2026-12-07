@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from dcmri import Liver
-from dcmri.core.module import InvalidConfig
+from dcmri.core.module import InvalidState
 
 
 def test_liver(cls=Liver):
@@ -12,10 +12,10 @@ def test_liver(cls=Liver):
         #     return
         try:
             instance = cls(**cnfg)
-        except InvalidConfig:
+        except InvalidState:
             return
     
-        data = instance.test_data()
+        data = instance._dummy_data()
         instance(data)
 
     cls.print_configs()
@@ -35,13 +35,13 @@ def test_liver_instance():
     cnfg = {'t1_relaxation': 'lin', 't2_relaxation': None, 't2s_relaxation': None, 'inflow': 'pool', 'sequence': 'ZTE-3D-SPGR-SS', 'magnitude': False, 'trigger': True, 'calibrate': False, 'water_exchange': 'N', 'baseline': 'measured', 'kinetics': '1I-IC', 'non_stationary': None}
     try:
         model = Liver(**cnfg)
-    except InvalidConfig as e:
+    except InvalidState as e:
         print(e)
         return
     model.print_inputs()
     model.print_outputs()
 
-    data = model.test_data()
+    data = model._dummy_data()
     results = model(data)
 
     plt.plot(results['tS_li'], results['S_li'][0, 0, :], 'ro')

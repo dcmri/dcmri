@@ -6,10 +6,10 @@ import dcmri as dc
 
 
 def test_fetch():
-    dc.fetch(clear_cache=True)
+    dc.clear_cache()
     data = dc.fetch('tristan_rats_healthy_six_drugs')
     data = dc.fetch('tristan_rats_healthy_six_drugs')
-    dmr = pydmr.read(data)
+    dmr = pydmr.read(data[0])
     assert 'FA' in dmr['data']
 
     # exceptions
@@ -19,16 +19,16 @@ def test_fetch():
         pass
     else:
         assert False
-    assert dc.fetch() is None
-    dc.fetch(clear_cache=True)
-    dc.fetch(download_all=True)
-    dc.fetch(download_all=True)
-    dc.fetch(clear_cache=True)
+    
+    dc.clear_cache()
+    dc.download_all()
+    dc.download_all()
+    dc.clear_cache()
 
 
 
 def test_fetch_data_connection_error(mocker):
-    dc.fetch(clear_cache=True)
+    dc.clear_cache()
 
     # 1. Mock requests.get so it throws a ConnectionError when called
     mock_get = mocker.patch("requests.get")
@@ -43,6 +43,8 @@ def test_fetch_data_connection_error(mocker):
     assert "A connection error occurred trying to download the test data" in str(exc_info.value)
     assert "from Zenodo. This usually happens if you are offline." in str(exc_info.value)
     assert "Failed to establish a new connection" in str(exc_info.value)
+
+    dc.clear_cache()
 
 
 

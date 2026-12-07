@@ -1,7 +1,7 @@
 import numpy as np
 
 import dcmri as dc
-from dcmri.utils import misc
+from dcmri.functions_utils import misc
 
 
 

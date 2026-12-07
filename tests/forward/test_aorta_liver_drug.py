@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from dcmri import AortaLiverDrug
-from dcmri.core.module import InvalidConfig
+from dcmri.core.module import InvalidState
 
 
 def test_aorta_liver_drug(cls=AortaLiverDrug):
@@ -12,10 +12,10 @@ def test_aorta_liver_drug(cls=AortaLiverDrug):
         #     return
         try:
             instance = cls(**cnfg)
-        except InvalidConfig:
+        except InvalidState:
             return
     
-        data = instance.test_data()
+        data = instance._dummy_data()
         instance(data)
 
     cls.print_configs()
@@ -35,13 +35,13 @@ def test_aorta_liver_drug_instance():
     cnfg = {'inflow': 'none', 'sequence': '3D-SPGR-SS', 'tof_corr': False, 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'single', 'heartlung': 'pfcomp', 'organs': 'comp', 'lagut': 'comp', 'liver': '1I-IC','non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': None, 't2_relaxation_li': None, 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin'}
     try:
         model = AortaLiverDrug(**cnfg)
-    except InvalidConfig as e:
+    except InvalidState as e:
         print(e)
         return
     model.print_inputs()
     model.print_outputs()
 
-    data = model.test_data()
+    data = model._dummy_data()
     results = model(data)
 
     plt.plot(results['tS_1_li'], results['S_1_li'][0, 0, :], 'ro')

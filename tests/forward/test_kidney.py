@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from dcmri import Kidney
-from dcmri.core.module import InvalidConfig
+from dcmri.core.module import InvalidState
 
 
 def test_kidney(cls=Kidney):
@@ -12,11 +12,11 @@ def test_kidney(cls=Kidney):
         #     return
         try:
             instance = cls(**cnfg)
-        except InvalidConfig:
+        except InvalidState:
             return
 
         # print(cnfg)
-        data = instance.test_data()
+        data = instance._dummy_data()
         instance(data)
         
         # print(f"  [Total model execution time: {elapsed:.4f}s]")
@@ -38,13 +38,13 @@ def test_kidney_instance():
     cnfg = {'t1_relaxation': 'lin', 't2_relaxation': None, 't2s_relaxation': None, 'inflow': 'none', 'sequence': 'ZTE-3D-IR-SPGR-SS', 'magnitude': False, 'trigger': False, 'calibrate': False, 'compartments': ('bc', 'u'), 'baseline': 'literature', 'kinetics': '2PF'}
     try:
         model = Kidney(**cnfg)
-    except InvalidConfig as e:
+    except InvalidState as e:
         print(e)
         return
     model.print_inputs()
     model.print_outputs()
 
-    data = model.test_data()
+    data = model._dummy_data()
     results = model(data)
 
     plt.plot(results['tS_ki'], results['S_ki'][0, 0, :], 'ro')

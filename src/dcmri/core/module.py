@@ -1,138 +1,183 @@
 from copy import deepcopy
+import textwrap
 import math
 import itertools
-import textwrap
 
 from tqdm import tqdm
 import numpy as np
 
-from dcmri.core.quantity import print_quantities, Qty
 
-class InvalidConfig(Exception):
-    """Exception raised when module or model is created with an invalid configuration."""
+class InvalidState(Exception):
+    """Exception raised when module or model is created with an invalid state."""
     pass
 
+
 class Module:
-    """Configurable function with named inputs and outputs.
+    #: Required: dictionary of valid state options.
+    _options = {}
 
-    A Module is the basic building block of the high-level functionality in dcmri. 
-    It is configured once at construction, after which it behaves like a function that takes
-    a dictionary of named inputs and returns a dictionary of named outputs.
-    Modules can be connected by mapping the outputs of one onto the inputs
-    of another, which allows more complex modules to be assembled from
-    simpler ones.
+    #: Required: Dictionary with default state.
+    _default_state = {}
 
-    Subclasses define the class attributes ``configs``, ``defaults`` and
-    ``quantities``, and implement the methods ``inputs``, ``outputs`` and
-    ``_call``. The set of inputs and outputs may depend on the
-    configuration.
+    # # Required: Sets of all in- and outputs
+    # _all_inputs = {}
+    # _all_outputs = {}
 
-    Names used inside the module are *internal* names. The optional
-    mappings ``imap``, ``omap``, ``iomap`` and ``cmap`` translate them to
-    *external* names, which are the names used in the data dictionaries
-    that are passed to and returned from the module.
+    def __init__(self):
+        # Maps and states are not available to use in init
+        self._init()
 
-    Example:
-        >>> model = MyModule(imap={'x': 'signal'}, mode='fast')
-        >>> results = model({'signal': 1.0})
-    """
-    #: Valid configuration options. Maps each configuration key to a
-    #: collection of allowed values.
-    configs = {}
+        # Set default internal state
+        # Key mappings are not available to be used in _set(state)
+        state = deepcopy(self._default_state)
+        self._set(state)
+        self._state = state
 
-    #: Default value for each configuration key.
-    defaults = {}
+        # Set default key mappings (identity)
+        self._imap = {}
+        self._omap = {}
+        self._smap = {}
 
-    #: Definitions of the quantities that appear as inputs and outputs,
-    #: only needed for quantities that are not in the lexicon.
-    quantities = {}
+    def _init(self):
+        """Optional can be reimplemented by a subclass"""
+        pass
 
-    # Optional attributes
-    _all_inputs = None
-    _all_outputs = None
-
-    def __init__(self, imap: dict=None, omap: dict=None, iomap: dict=None, cmap: dict=None, **config):
-        """Create a module with a given configuration and input/output mapping.
-
-        Args:
-            imap (dict, optional): Maps internal input names to external
-                names. Inputs that are not listed keep their own name.
-            omap (dict, optional): Maps internal output names to external
-                names. Outputs that are not listed keep their own name.
-            iomap (dict, optional): Mapping applied to both inputs and
-                outputs. If provided, ``imap`` and ``omap`` are ignored.
-            cmap (dict, optional): Maps internal configuration keys to
-                external keys, so that the module can be configured with
-                different keyword names.
-            **config: Configuration values. Keys must appear in
-                ``configs`` and values must be among the allowed values;
-                keys that are not in ``configs`` are ignored. Anything not
-                specified takes its value from ``defaults``.
-
-        Raises:
-            InvalidConfig: If a configuration value is not allowed.
-        """
-        self.set_config(config, cmap)
-        self.map_io(imap, omap, iomap)
-
-    def set_config(self, config: dict=None, cmap: dict=None):
-        """Set the configuration, starting from the defaults.
-
-        Any previous configuration is discarded. Keys in ``config`` that
-        are not in ``configs`` are silently ignored.
-
-        Args:
-            config (dict, optional): Configuration values to override
-                the defaults.
-            cmap (dict, optional): Maps internal configuration keys to
-                external keys. It is inverted here, so that external keys
-                in ``config`` are translated back to internal ones.
+    @property
+    def state(self):
+        """Get the state as seen from outside the module.
 
         Returns:
-            Module: The module itself, to allow chaining.
-
-        Raises:
-            InvalidConfig: If a value is not allowed for its key.
+            dict: External state names and values.
         """
-        if cmap is not None:
-            cmap = {v: k for k, v in cmap.items()}
+        ext_state = {}
+        for internal_key, value in self._state.items():
+            if internal_key in self._smap:
+                external_key = self._smap[internal_key]
+            else:
+                external_key = internal_key
+            ext_state[external_key] = value
+        return ext_state
 
-        # Initialise configuration
-        self._config = deepcopy(self.defaults)
+    # Small utility for consistency with handling of inputs and outputs, not used outside the class
+    def _settings(self):
+        return set(self._options.keys())
 
-        # Override with user-defined values
-        if config is not None:
-            for key, value in config.items():
-                if cmap is not None:
-                    if key in cmap:
-                        key = cmap[key]
-                if key in self.configs:
-                    if value not in self.configs[key]:
-                        raise InvalidConfig(f'{value} is not a valid value for {key} in {self.__class__.__name__}. Possible values are {self.configs[key]}.')  
-                    self._config[key] = value
-        return self
+    @property
+    def options(self):
+        """Get the state options as seen from outside the module"""
+        options = {}
+        for internal_key in self._settings():
+            if internal_key in self._smap:
+                external_key = self._smap[internal_key]
+            else:
+                external_key = internal_key
+            options[external_key] = self._options[internal_key]
+        return options
 
-    def map_io(self, imap: dict=None, omap: dict=None, iomap: dict=None):
-        """Set the mapping of internal to external input and output names.
+    @property
+    def default_state(self):
+        """Get the state options as seen from outside the module"""
+        default_state = {}
+        for internal_key in self._settings():
+            if internal_key in self._smap:
+                external_key = self._smap[internal_key]
+            else:
+                external_key = internal_key
+            default_state[external_key] = self._default_state[internal_key]
+        return default_state
 
-        Args:
-            imap (dict, optional): Mapping for the inputs.
-            omap (dict, optional): Mapping for the outputs.
-            iomap (dict, optional): Mapping applied to both inputs and
-                outputs. If provided, ``imap`` and ``omap`` are ignored.
+    @property
+    def settings(self):
+        """Get the settings as seen from outside the module.
 
         Returns:
-            Module: The module itself, to allow chaining.
+            set: external settings.
         """
-        if iomap is not None:
-            self.map_inputs(iomap)
-            self.map_outputs(iomap)         
-        else:  
-            self.map_inputs(imap)
-            self.map_outputs(omap)
+        settings = set()
+        for internal_key in self._settings():
+            if internal_key in self._smap:
+                external_key = self._smap[internal_key]
+            else:
+                external_key = internal_key
+            settings.add(external_key)
+        return settings
+
+    @property
+    def inputs(self):
+        """Get the inputs of the current state as seen from outside the module.
+
+        Returns:
+            set: external inputs.
+        """
+        inputs = set()
+        for internal_key in self._inputs():
+            if internal_key in self._imap:
+                external_key = self._imap[internal_key]
+            else:
+                external_key = internal_key
+            inputs.add(external_key)
+        return inputs
+
+    @property
+    def outputs(self):
+        """Get the outputs of the current state as seen from outside the module.
+
+        Returns:
+            set: external outputs.
+        """
+        outputs = set()
+        for internal_key in self._outputs():
+            if internal_key in self._omap:
+                external_key = self._omap[internal_key]
+            else:
+                external_key = internal_key
+            outputs.add(external_key)
+        return outputs
+
+
+    def map(self, imap:dict=None, omap:dict=None, smap:dict=None):
+        """Map internal to external names for settings, inputs and outputs."""
+
+        # Note: maps can contain variables not in the current state (eg. all inputs)
+        # so keeping entire dictionary. The filtering is done when the map is called upon.
+        if imap is not None:
+            self._imap = deepcopy(imap)
+        if omap is not None:
+            self._omap = deepcopy(omap)
+        if smap is not None:
+            self._smap = deepcopy(smap)
         return self
 
-    def __call__(self, data: dict=None, **kwargs) -> dict:
+    def remap(self):
+        self._imap = {}
+        self._omap = {}
+        self._smap = {}
+        return self
+
+    def reset(self):
+        self.remap().set(deepcopy(self.default_state))
+        return self
+
+    def set(self, state: dict=None, *args, **kwargs):
+        state = self._map_state(state) # Map to internal keys
+
+        # Copy the current state
+        new_state = deepcopy(self._state) 
+        # Update the state with new values
+        for key, value in state.items():  
+            if value not in self._options[key]:
+                raise InvalidState(f'{value} is not a valid value for {key} in {self.__class__.__name__}. Possible values are {self._options[key]}.')  
+            new_state[key] = value
+
+        self._set(new_state, *args, **kwargs)
+        self._state = new_state
+        return self
+
+    def _set(self, state: dict=None, *args, **kwargs):  
+        """User-defined function, only needed for dynamic configurations"""  
+        pass
+
+    def run(self, data: dict=None, *args, **kwargs) -> dict:
         """Run the module.
 
         The external data are translated to internal input names, missing
@@ -150,120 +195,28 @@ class Module:
             ValueError: If an input is missing from ``data`` and has no
                 default value.
         """
-        p = self.map_data(data)  
-        p = self._call(p, **kwargs)
-        return self.map_results(p)
+        p = self.default_data() | data
+        p = self._map_data(p)  
+        p = self._run(p, *args, **kwargs)
+        return self._map_results(p)
 
-    def map_inputs(self, imap: dict=None):
-        """Set the input mapping.
-
-        Reads the current inputs from ``inputs()``, so this needs to be
-        called again if the configuration changes. Entries in ``imap``
-        that are not inputs of this module are dropped.
-
-        Args:
-            imap (dict, optional): Maps internal input names to external
-                names.
-
-        Returns:
-            Module: The module itself, to allow chaining.
-        """
-        self._inputs = self.inputs()
-        if imap is None:
-            self._imap = {}
-        else:
-            self._imap = {k: v for k, v in imap.items() if k in self._inputs}
-        return self
-
-    def map_outputs(self, omap: dict=None):
-        """Set the output mapping.
-
-        Reads the current outputs from ``outputs()``, so this needs to be
-        called again if the configuration changes. Entries in ``omap``
-        that are not outputs of this module are dropped.
-
-        Args:
-            omap (dict, optional): Maps internal output names to external
-                names.
-
-        Returns:
-            Module: The module itself, to allow chaining.
-        """
-        self._outputs = self.outputs()
-        if omap is None:
-            self._omap = {}
-        else:
-            self._omap = {k: v for k, v in omap.items() if k in self._outputs}
-        return self
-
-    def init(self):
-        """Get the default value of every input.
-
-        Returns:
-            dict: Default values, keyed by internal input name.
-        """
-        return {
-            i: Qty(i, quantities=self.quantities).value
-            for i in self._inputs
-        }        
-
-    @property
-    def config(self):
-        """dict: A copy of the current configuration.
-
-        Modifying the returned dictionary does not change the module.
-        """
-        return dict(self._config) # prevent accidental overwrite
-
-    def mapped_inputs(self):
-        """Get the input names as seen from outside the module.
-
-        Returns:
-            set: External input names.
-        """
-        result = set()
-        for i in self._inputs:
-            if i in self._imap:
-                result.add(self._imap[i])
+    def _map_state(self, state: dict=None):
+        """Map state from external to internal. Invalid external keys are silently ignored."""
+        mapped_state = {}
+        for internal_key in self._settings(): 
+            if internal_key in self._smap:
+                external_key = self._smap[internal_key]
             else:
-                result.add(i)
-        return result
-
-    def mapped_outputs(self):
-        """Get the output names as seen from outside the module.
-
-        Returns:
-            set: External output names.
-        """
-        result = set()
-        for o in self._outputs:
-            if o in self._omap:
-                result.add(self._omap[o])
-            else:
-                result.add(o)
-        return result
-
-    def new_mapped_outputs(self):
-        """Get the external outputs that are not also external inputs.
-
-        Useful when connecting modules, to see which quantities this
-        module adds to the data.
-
-        Returns:
-            set: External names of outputs that are not inputs.
-        """
-        return self.mapped_outputs() - self.mapped_inputs()
-
-    def map_data(self, data: dict | None, all=True, include:set=None) -> dict:
+                external_key = internal_key
+            if external_key in state:
+                 mapped_state[internal_key] = state[external_key]
+        return mapped_state
+    
+    def _map_data(self, data: dict | None, to='internal') -> dict:
         """Translate external data to a dictionary with internal input names.
 
         Args:
             data (dict or None): Data keyed by external name.
-            all (bool, optional): If True, inputs missing from ``data``
-                are filled with their default values. If False, they are
-                left out. Defaults to True.
-            include (set, optional): Additional internal names to treat
-                as inputs.
 
         Returns:
             dict: Input values keyed by internal name.
@@ -272,301 +225,134 @@ class Module:
             ValueError: If an input is missing from ``data`` and has no
                 default value.
         """
-        p = {}
-        imap = self._imap
-        if include is None:
-            inputs = self._inputs
-        else:
-            inputs = self._inputs | include
-        for i in inputs:
-            if i in imap:
-                j = imap[i]
+        if data is None:
+            return None
+        mapped_data = {}
+        for internal_key in self._inputs():
+            # Get external key
+            if internal_key in self._imap:
+                external_key = self._imap[internal_key]
             else:
-                j = i
-            if data is not None and j in data:
-                p[i] = data[j]
-            elif all:
-                try:
-                    p[i] = Qty(i, quantities=self.quantities).value
-                except:
-                    raise ValueError(f'Unknown input {i} in call to Module {self.__class__.__name__}.')
-        return p
+                external_key = internal_key
 
-    def map_results(self, data: dict) -> dict:
-        """Translate results to a dictionary with external output names.
+            if to=='internal':
+                # Map from external to internal
+                if external_key in data:
+                    mapped_data[internal_key] = data[external_key]
+                else:
+                    raise ValueError(f'Missing input {external_key} in Module {self.__class__.__name__}')
+            else:
+                # Map from internal to external
+                if internal_key in data:
+                    mapped_data[external_key] = data[internal_key]
+                # else:
+                #     raise ValueError(f'Missing input {internal_key} in data of Module {self.__class__.__name__}')
+
+        return mapped_data
+
+
+    def _map_results(self, results: dict | None, to='external') -> dict:
+        """Translate internal results to a dictionary with external output names.
 
         Args:
-            data (dict): Results keyed by internal output name, as
+            results (dict): Results keyed by internal output name, as
                 returned by ``_call``.
 
         Returns:
             dict: The outputs of this module keyed by external name.
             Outputs that are missing from ``data`` are left out.
         """
-        results = {}
-        for o in self._outputs:
-            if o in self._omap:
-                j = self._omap[o]
+        if results is None:
+            return None
+        mapped_results = {}
+        for internal_key in self._outputs():
+            if internal_key in self._omap:
+                external_key = self._omap[internal_key]
             else:
-                j = o
-            if o in data:
-                results[j] = data[o]
-        return results
+                external_key = internal_key
+            # Map from internal to external
+            if to=='external':
+                if internal_key in results:
+                    mapped_results[external_key] = results[internal_key]
+                else:
+                    raise ValueError(f'Output {internal_key} not returned by {self.__class__.__name__}._run().')
+            # Map from external to internal
+            else:
+                if external_key in results:
+                    mapped_results[internal_key] = results[external_key]
+                else:
+                    raise ValueError(f'Required output {external_key} not in results of Module {self.__class__.__name__}.')
 
-    def filter_data(self, data:dict) -> dict:
-        """Keep only the entries of a dictionary that are inputs.
+        return dict(sorted(mapped_results.items()))
 
-        Note that the keys are compared to the *internal* input names, the
-        input mapping is not applied.
+    def default_data(self):
+        data = self._default_data()
+        return self._map_data(data, to='external')
+
+    def _default_data(self):
+        return {}
+
+    def dummy_data(self, *args, **kwargs):
+        data = self._dummy_data(*args, **kwargs)
+        return self._map_data(data, to='external')
+
+    def _dummy_data(self, *args, **kwargs):
+        return self._default_data()
+
+    def plot(self, results: dict=None, data: dict=None, **kwargs):
+        results = self._map_results(results, to='internal')
+        data = self._map_data(data, to='internal')
+        self._plot(results=results, data=data, **kwargs)
+
+    def _plot(self, results: dict=None, data: dict=None, **kwargs):
+        """Optional plotting function"""
+        print(f'No _plot() function defined in Module {self.__class__.__name__}')
+
+    def _run(self, data: dict=None, *args, **kwargs) -> set: 
+        """Compute the outputs from the inputs.
+
+        Must be implemented by subclasses.
 
         Args:
-            data (dict): Data to filter.
+            *args: Receives a dictionary of input values keyed by
+                internal name, plus any extra arguments.
 
         Returns:
-            dict: The entries of ``data`` whose key is an input.
+            dict: Output values keyed by internal name.
         """
-        return {k: v for k, v in data.items() if k in self._inputs}        
-        
-    def input_data(self, init, data: dict=None) -> dict:
-        """Build a dictionary of input values keyed by external name.
+        raise NotImplementedError('No _run method defined')
 
-        For each input, the value is taken from ``data`` if present, and
-        from ``init`` otherwise. Inputs that are in neither are left out.
+    def _inputs(self) -> set: 
+        """Get the names of the inputs for the current state.
 
-        Args:
-            init (dict): Fallback values keyed by internal input name,
-                for example the output of :meth:`init`.
-            data (dict, optional): Data keyed by external name.
+        Must be implemented by subclasses.
 
         Returns:
-            dict: Input values keyed by external name.
+            set: Internal input names.
         """
-        p = {}
-        for i in self._inputs:
-            if i in self._imap:
-                j = self._imap[i]
-            else:
-                j = i
-            if data is not None and j in data:
-                p[j] = data[j]
-            elif i in init:
-                p[j] = init[i]
-        return p
+        raise NotImplementedError('No inputs method defined')
     
-    def update_data(self, p: dict):
-        """Translate internal values back to external names.
+    def _outputs(self) -> set: 
+        """Get the names of the outputs for the current state.
 
-        Only entries that are inputs of this module are returned.
-
-        Args:
-            p (dict): Values keyed by internal name.
+        Must be implemented by subclasses.
 
         Returns:
-            dict: The input entries of ``p`` keyed by external name.
+            set: Internal output names.
         """
-        results = {}
-        for i in self._inputs:
-            if i in self._imap:
-                j = self._imap[i]
-            else:
-                j = i
-            if i in p:
-                results[j] = p[i]
-        return results
+        raise NotImplementedError('No outputs method defined')
 
 
-    def test_data(self, data: dict=None): 
-        """Get a complete set of input data for testing.
-
-        Default values are used for every input not given in ``data``.
-
-        Args:
-            data (dict, optional): Values keyed by external name that
-                override the defaults.
-
-        Returns:
-            dict: Input values keyed by external name.
-        """
-        p = self.init()
-        return self.input_data(p, data)
-
-    def print_inputs(self, as_dict=False):
-        """Print a table of the inputs of this instance.
-
-        Args:
-            as_dict (bool, optional): Print as a dictionary instead of
-                a table. Defaults to False.
-        """
-        q = self.input_quantities()
-        title = f"{self.__class__.__name__} instance - inputs (n = {len(q)})"
-        print_quantities(q, title, as_dict=as_dict)
-
-    def print_outputs(self, as_dict=False):
-        """Print a table of the outputs of this instance.
-
-        Args:
-            as_dict (bool, optional): Print as a dictionary instead of
-                a table. Defaults to False.
-        """
-        q = self.output_quantities()
-        title = f"{self.__class__.__name__} instance - outputs (n = {len(q)})"
-        print_quantities(q, title, as_dict=as_dict)
-
-    def input_quantities(self):
-        """Get the quantity definitions of the inputs of this instance.
-
-        Returns:
-            dict: Maps each input name to its quantity properties.
-        """
-        return {k: Qty(k, quantities=self.quantities)._dct for k in self.inputs()}
-        
-    def output_quantities(self):
-        """Get the quantity definitions of the outputs of this instance.
-
-        Returns:
-            dict: Maps each output name to its quantity properties.
-        """
-        return {k: Qty(k, quantities=self.quantities)._dct for k in self.outputs()}
 
     @classmethod
-    def map_configs(cls, cmap: dict):
-        """Get the valid configurations with keys renamed.
+    def print_options(cls):
+        """Print the state options with their defaults."""
+        title = f"{cls.__name__} - all states (n = {len(cls._options)})"
+        print_states(title, cls._options, cls._default_state)
 
-        Args:
-            cmap (dict): Maps internal configuration keys to new keys.
-                Keys not in ``cmap`` are unchanged.
-
-        Returns:
-            dict: A copy of ``configs`` with renamed keys.
-        """
-        configs = deepcopy(cls.configs)
-        return {cmap.get(k, k): v for k, v in configs.items()}     
 
     @classmethod
-    def print_configs(cls):
-        """Print the configuration options with their defaults."""
-        title = f"{cls.__name__} - all configs (n = {len(cls.configs)})"
-        print_configs(title, cls.configs, cls.defaults)
-
-    @classmethod
-    def print_all_inputs(cls, verbose=0, simple=False):
-        """Print every input that occurs in any valid configuration.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-                Defaults to 0.
-            simple (bool, optional): Print a plain set of names instead
-                of a table with quantity properties. Defaults to False.
-        """
-        if simple:
-            print('inputs\n')
-            i = cls.all_inputs(verbose)
-            print(i)
-        else:
-            q = cls._all_input_quantities(verbose)
-            title = f"{cls.__name__} - all inputs (n = {len(q)})"
-            print_quantities(q, title)
-
-    @classmethod
-    def print_all_outputs(cls, verbose=0, simple=False):
-        """Print every output that occurs in any valid configuration.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-                Defaults to 0.
-            simple (bool, optional): Print a plain set of names instead
-                of a table with quantity properties. Defaults to False.
-        """
-        if simple:
-            print('outputs\n')
-            o = cls.all_outputs(verbose)
-            print(o)
-        else:
-            q = cls._all_output_quantities(verbose)
-            title = f"{cls.__name__} - all outputs (n = {len(q)})"
-            print_quantities(q, title)
-
-    @classmethod
-    def print_all_io(cls, verbose=0, simple=False, sample: int = None, seed: int = None):
-        """Print every input and output that occurs in any valid configuration.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-                Defaults to 0.
-            simple (bool, optional): Print plain sets of names instead of
-                tables with quantity properties. Defaults to False.
-            sample (int, optional): Only inspect this many randomly drawn
-                configurations instead of all of them.
-            seed (int, optional): Seed for the random sampling.
-        """
-        if simple:
-            i, o = cls.all_io(verbose, sample=sample, seed=seed)
-            print('inputs\n')
-            print(i)
-            print('outputs\n')
-            print(o)
-        else:
-            iq, oq = cls._all_io_quantities(verbose, sample=sample, seed=seed)
-            title = f"{cls.__name__} - all inputs (n = {len(iq)})"
-            print_quantities(iq, title)
-            title = f"{cls.__name__} - all outputs (n = {len(oq)})"
-            print_quantities(oq, title)
-
-    @classmethod
-    def _all_input_quantities(cls, verbose=0):
-        """Get the quantity definitions of all possible inputs.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-
-        Returns:
-            dict: Maps each input name to its quantity properties.
-        """
-        iq = {}
-        for k in cls.all_inputs(verbose):
-            iq[k] = Qty(k, quantities=cls.quantities)._dct
-        return iq
-
-    @classmethod
-    def _all_output_quantities(cls, verbose=0):
-        """Get the quantity definitions of all possible outputs.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-
-        Returns:
-            dict: Maps each output name to its quantity properties.
-        """
-        oq = {}
-        for k in cls.all_outputs(verbose):
-            oq[k] = Qty(k, quantities=cls.quantities)._dct
-        return oq
-
-    @classmethod
-    def _all_io_quantities(cls, verbose=0, sample: int = None, seed: int = None):
-        """Get the quantity definitions of all possible inputs and outputs.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-            sample (int, optional): Only inspect this many randomly drawn
-                configurations instead of all of them.
-            seed (int, optional): Seed for the random sampling.
-
-        Returns:
-            tuple: A tuple (iq, oq) of dictionaries that map input and
-            output names, respectively, to their quantity properties.
-        """
-        inputs, outputs = cls.all_io(verbose, sample=sample, seed=seed)
-        iq = {}
-        for k in inputs:
-            iq[k] = Qty(k, quantities=cls.quantities)._dct
-        oq = {}
-        for k in outputs:
-            oq[k] = Qty(k, quantities=cls.quantities)._dct
-        return iq, oq
-
-    @classmethod
-    def all_configs(cls, sample: int = None, seed: int = None, valid=False):
+    def all_states(cls, sample: int = None, seed: int = None, valid=False):
         """List the possible configurations of this class.
 
         Without ``sample``, this is the full product of all values in
@@ -579,7 +365,7 @@ class Module:
             seed (int, optional): Seed for the random sampling.
             valid (bool, optional): If True, only return configurations
                 that the class accepts, i.e. that do not raise
-                ``InvalidConfig``. This requires instantiating each one.
+                ``InvalidState``. This requires instantiating each one.
                 Defaults to False.
 
         Returns:
@@ -587,13 +373,13 @@ class Module:
             ``sample``, fewer are returned if the search space is
             exhausted first.
         """
-        keys = list(cls.configs.keys())
-        value_lists = [list(cls.configs[key]) for key in keys]  # sets -> lists, indexable
+        keys = list(cls._options.keys())
+        value_lists = [list(cls._options[key]) for key in keys]  # sets -> lists, indexable
 
-        def is_valid(cnfg):
+        def is_valid(instance:Module, cnfg):
             try:
-                cls(**cnfg)
-            except InvalidConfig:
+                instance.set(cnfg)
+            except InvalidState:
                 return False
             return True
 
@@ -605,9 +391,10 @@ class Module:
             if valid:
                 combos = tqdm(combos, total=total, desc='Checking configurations..')
                 result = []
+                instance = cls()
                 for c in combos:
                     cnfg = dict(zip(keys, c))
-                    if is_valid(cnfg):
+                    if is_valid(instance, cnfg):
                         result.append(cnfg)
                 return result
             return [dict(zip(keys, c)) for c in combos]
@@ -620,6 +407,8 @@ class Module:
         pbar = tqdm(total=sample, desc='Sampling configurations..') if valid else None
 
         total = math.prod(len(vals) for vals in value_lists)
+        if valid:
+            instance = cls()
 
         while len(results) < sample and len(seen) < total:
             combination = tuple(vals[rng.integers(len(vals))] for vals in value_lists)
@@ -628,8 +417,9 @@ class Module:
             seen.add(combination)
 
             cnfg = dict(zip(keys, combination))
-            if valid and not is_valid(cnfg):
-                continue
+            if valid:
+                if not is_valid(instance, cnfg):
+                    continue
 
             results.append(cnfg)
             if pbar:
@@ -638,82 +428,11 @@ class Module:
         if pbar:
             pbar.close()
 
-        # rng.shuffle(results)
         return results
 
     @classmethod
-    def all_inputs(cls, verbose=0):
-        """Get every input that occurs in any valid configuration.
-
-        If the class attribute ``_all_inputs`` is set, it is returned
-        directly, which skips the (slow) enumeration of configurations.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-                Defaults to 0.
-
-        Returns:
-            set: Names of all possible inputs.
-        """
-        if cls._all_inputs is not None:
-            return cls._all_inputs
-        configs = cls.all_configs()
-        if verbose==0:
-            iterator = configs
-        else:
-            iterator = tqdm(list(configs), desc='Collecting inputs..')
-
-        inputs = set()
-        for cnfg in iterator:
-            try:
-                model = cls(**cnfg)
-            except InvalidConfig:
-                continue
-            else:
-                inputs |= model.inputs()
-        return inputs 
-
-    @classmethod
-    def all_outputs(cls, verbose=0):
-        """Get every output that occurs in any valid configuration.
-
-        If the class attribute ``_all_outputs`` is set, it is returned
-        directly, which skips the (slow) enumeration of configurations.
-
-        Args:
-            verbose (int, optional): If non-zero, show a progress bar.
-                Defaults to 0.
-
-        Returns:
-            set: Names of all possible outputs.
-        """
-
-        if cls._all_outputs is not None:
-            return cls._all_outputs
-        configs = cls.all_configs()
-        if verbose==0:
-            iterator = configs
-        else:
-            iterator = tqdm(list(configs), desc='Collecting outputs..')
-
-        outputs = set()
-        for cnfg in iterator:
-            try:
-                model = cls(**cnfg)
-            except InvalidConfig:
-                continue
-            else:
-                outputs |= model.outputs()
-        return outputs 
-
-    @classmethod
-    def all_io(cls, verbose=0, sample: int = None, seed: int = None, split=True):
+    def all_io(cls, verbose=0, sample: int = None, seed: int = None):
         """Get every input and output that occurs in any valid configuration.
-
-        This is faster than calling :meth:`all_inputs` and
-        :meth:`all_outputs` separately, as each configuration is built
-        only once. If both ``_all_inputs`` and ``_all_outputs`` are set on
-        the class, they are returned directly.
 
         Args:
             verbose (int, optional): If non-zero, show a progress bar and
@@ -722,24 +441,16 @@ class Module:
                 configurations (valid or not) instead of all of them.
                 The result may then be incomplete.
             seed (int, optional): Seed for the random sampling.
-            split (bool, optional): If True, return inputs and outputs
-                separately. If False, return their union. Defaults to
-                True.
 
         Returns:
-            tuple or set: A tuple (inputs, outputs) of sets of names if
-            ``split`` is True, otherwise a single set with both.
+            tuple: A tuple (inputs, outputs) of sets.
         """
-        if cls._all_inputs and cls._all_outputs:
-            if not split:
-                return cls._all_inputs | cls._all_outputs
-            return cls._all_inputs, cls._all_outputs
-
-        keys = list(cls.configs.keys())
-        value_lists = [list(cls.configs[key]) for key in keys]
+        keys = list(cls._options.keys())
+        value_lists = [list(cls._options[key]) for key in keys]
 
         inputs = set()
         outputs = set()
+        model = cls()
 
         if sample is None:
             total = math.prod(len(v) for v in value_lists)
@@ -750,21 +461,19 @@ class Module:
 
             cnt = 0
             for combination in combos:
-                cnfg = dict(zip(keys, combination))
+                state = dict(zip(keys, combination))
                 try:
-                    model = cls(**cnfg)
-                except InvalidConfig:
+                    model.set(state)
+                except InvalidState:
                     continue
                 else:
                     cnt += 1
-                    inputs |= model.inputs()
-                    outputs |= model.outputs()
+                    inputs |= model.inputs
+                    outputs |= model.outputs
 
             if verbose:
                 print(f'{cnt} configurations found!')
 
-            if not split:
-                return inputs | outputs
             return inputs, outputs
 
         # Sample requested: draw random combinations directly, never touching the full product.
@@ -788,19 +497,19 @@ class Module:
                 continue  # avoid duplicate configs, same as original replace=False
             seen.add(combination)
 
-            cnfg = dict(zip(keys, combination))
-            results.append(cnfg)
+            state = dict(zip(keys, combination))
+            results.append(state)
             if pbar:
                 pbar.update(1)
 
             try:
-                model = cls(**cnfg)
-            except InvalidConfig:
+                model.set(state)
+            except InvalidState:
                 continue
             else:
                 cnt += 1
-                inputs |= model.inputs()
-                outputs |= model.outputs()
+                inputs |= model.inputs
+                outputs |= model.outputs
 
         if verbose:
             print(f'{cnt} configurations found!')
@@ -808,64 +517,21 @@ class Module:
         if pbar:
             pbar.close()
 
-        if not split:
-            return inputs | outputs
         return inputs, outputs
-        
-    #
-    # The following functions need to be reimplemented
-    #
-
-    def _call(self, *args) -> set: 
-        """Compute the outputs from the inputs.
-
-        Must be implemented by subclasses.
-
-        Args:
-            *args: Receives a dictionary of input values keyed by
-                internal name, plus any extra arguments given to
-                ``__call__``.
-
-        Returns:
-            dict: Output values keyed by internal name.
-        """
-        raise NotImplementedError('No _call method defined')
-
-    def inputs(self) -> set: # depends on self._cnfg
-        """Get the names of the inputs for the current configuration.
-
-        Must be implemented by subclasses.
-
-        Returns:
-            set: Internal input names.
-        """
-        raise NotImplementedError('No inputs method defined')
-    
-    def outputs(self) -> set: # depends on self._cnfg
-        """Get the names of the outputs for the current configuration.
-
-        Must be implemented by subclasses.
-
-        Returns:
-            set: Internal output names.
-        """
-        raise NotImplementedError('No outputs method defined')
-    
 
 
 
-# Helper function
 
 
-def print_configs(title, configs, defaults, width=100):
+def print_states(title, states, defaults, width=100):
 
     def format_values(v):
         return ", ".join(str(x) for x in sorted(v, key=str))
 
-    key_w = max((len(str(k)) for k in configs), default=3)
+    key_w = max((len(str(k)) for k in states), default=3)
     key_w = max(key_w, len("Key"))
 
-    default_w = max((len(str(defaults[k])) for k in configs), default=7)
+    default_w = max((len(str(defaults[k])) for k in states), default=7)
     default_w = max(default_w, len("Default"))
 
     if width is not None:
@@ -876,7 +542,7 @@ def print_configs(title, configs, defaults, width=100):
         table_width = key_w + val_w + default_w + 10  # recompute in case val_w was clamped
     else:
         # auto width, as before
-        val_w = max((len(format_values(v)) for v in configs.values()), default=6)
+        val_w = max((len(format_values(v)) for v in states.values()), default=6)
         val_w = max(val_w, len("Values"))
         table_width = key_w + val_w + default_w + 10
 
@@ -896,7 +562,7 @@ def print_configs(title, configs, defaults, width=100):
     lines.append(row("Key", "Values", "Default"))
     lines.append(divider)
 
-    for k, v in configs.items():
+    for k, v in states.items():
         text = format_values(v)
         wrapped = textwrap.wrap(text, width=val_w, break_long_words=False, break_on_hyphens=False)
         wrapped = wrapped or [""]  # keep empty-set rows visible

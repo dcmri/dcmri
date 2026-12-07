@@ -1,7 +1,7 @@
 import numpy as np
 
 import dcmri as dc
-from dcmri.kinetics.functions_liver import dpars_liver
+from dcmri.functions_kinetics.functions_liver import dpars_liver
 
 
 def test_liver():

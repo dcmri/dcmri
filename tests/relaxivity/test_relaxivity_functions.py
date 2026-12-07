@@ -1,7 +1,7 @@
 import numpy as np
 
 import dcmri as dc
-from dcmri.relaxivity.functions_relaxivity import mix_fast_exchange
+from dcmri.functions_relaxivity import mix_fast_exchange
 
 
 def test_conc_t1():

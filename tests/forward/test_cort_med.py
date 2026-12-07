@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from dcmri import CortMed
-from dcmri.core.module import InvalidConfig
+from dcmri.core.module import InvalidState
 
 
 def test_cort_med(cls=CortMed):
@@ -12,11 +12,11 @@ def test_cort_med(cls=CortMed):
         #     return
         try:
             instance = cls(**cnfg)
-        except InvalidConfig:
+        except InvalidState:
             return
 
         # print(cnfg)
-        data = instance.test_data()
+        data = instance._dummy_data()
         instance(data)
 
     cls.print_configs()
@@ -36,13 +36,13 @@ def test_cort_med_instance():
     cnfg = {'t1_relaxation': 'lin', 't2_relaxation': None, 't2s_relaxation': 'lin', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'kinetics': '7C'}
     try:
         model = CortMed(**cnfg)
-    except InvalidConfig as e:
+    except InvalidState as e:
         print(e)
         return
     model.print_inputs()
     model.print_outputs()
 
-    data = model.test_data()
+    data = model._dummy_data()
     results = model(data)
 
     plt.plot(results['tS_kc'], results['S_kc'][0, 0, :], 'ro')

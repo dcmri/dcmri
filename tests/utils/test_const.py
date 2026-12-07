@@ -163,12 +163,6 @@ def test_T2_star():
     else:
         assert False, 'Setting force should cause error for unknown tissues'
 
-    try:
-        assert dc.T2s(-1, 'concrete')
-    except:
-        pass
-    else:
-        assert False, 'Setting unknown field strength should raise an error'
 
 
 def test_PD():

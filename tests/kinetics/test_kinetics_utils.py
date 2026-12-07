@@ -2,7 +2,7 @@ import numpy as np
 from scipy.integrate import trapezoid
 
 import dcmri as dc
-from dcmri.kinetics import functions_utils
+from dcmri.functions_kinetics import functions_utils
 
 
 # Helper

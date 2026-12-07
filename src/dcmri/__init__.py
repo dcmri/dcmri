@@ -1,4 +1,4 @@
-from dcmri.utils.const import (
+from dcmri.functions_utils.const import (
     ca_conc,
     ca_std_dose,
     r2s,
@@ -11,7 +11,7 @@ from dcmri.utils.const import (
     PD,
     perfusion,
 )
-from dcmri.utils.convolution import (
+from dcmri.functions_utils.convolution import (
    conv,
    stepconv,
    expconv,
@@ -21,18 +21,19 @@ from dcmri.utils.convolution import (
    convmat,
    invconvmat,
 )
-from dcmri.utils.function_fetch import (
+from dcmri.functions_utils.function_fetch import (
     fetch,
     clear_cache,
+    download_all,
 )
-from dcmri.utils.function_load import (
+from dcmri.functions_utils.function_load import (
     load_tristan_humans,
     load_tristan_human_subjects,
     load_tristan_rats,
     load_kruk,
     load_minipig,
 )
-from dcmri.utils.misc import (
+from dcmri.functions_utils.misc import (
     sample,
     add_noise,
     mle_rice,
@@ -44,9 +45,9 @@ from .core.quantity import (
     all_tissues,
     all_compartments,
     print_quantities,
-    Qty,
+    quantity_data,
 )
-from .core.pseq_tools import (
+from .core.sequences import (
     get_sequence,
     all_sequences,
     all_contrast_agents,
@@ -56,7 +57,7 @@ from .core.pseq_tools import (
     sequence_repetition_time,
     sequence_acquisition_times,
 )
-from dcmri.kinetics.functions_blocks import (
+from dcmri.functions_kinetics.functions_blocks import (
     res_trap,
     res_pass,
     res_comp,
@@ -106,7 +107,7 @@ from dcmri.kinetics.functions_blocks import (
     flux_mmcomp,
     flux_2cxm,
 )
-from dcmri.kinetics.functions_tissue import (
+from dcmri.functions_kinetics.functions_tissue import (
     conc_tissue_u,
     conc_tissue_fx,
     conc_tissue_nx,
@@ -127,7 +128,7 @@ from dcmri.kinetics.functions_tissue import (
     flux_tissue_2cu,
     flux_tissue_2cx,
 )
-from dcmri.kinetics.functions_liver import (
+from dcmri.functions_kinetics.functions_liver import (
     # conc_liver_1i_ec_d,
     conc_liver_1i_ec,
     conc_liver_1i_ec_hf,
@@ -162,7 +163,7 @@ from dcmri.kinetics.functions_liver import (
     conc_liver_2i_ic_u,
     conc_liver_2i_ic_u_nsu,
 )
-from dcmri.kinetics.functions_kidney import (
+from dcmri.functions_kinetics.functions_kidney import (
     conc_kidney_2cf,
     conc_kidney_2pf,
     conc_kidney_cpf,
@@ -176,23 +177,23 @@ from dcmri.kinetics.functions_kidney import (
     conc_kidney_hfu,
     conc_kidney_cm9,
 )
-from dcmri.kinetics.functions_aorta import ( 
+from dcmri.functions_kinetics.functions_aorta import ( 
     flux_aorta,
 )
-from dcmri.kinetics.functions_inv import (
+from dcmri.functions_kinetics.functions_inv import (
     linfit_2cfm
 )
-from dcmri.kinetics.functions_input import (
+from dcmri.functions_kinetics.functions_input import (
     ca_injection
 )
 
-from dcmri.relaxivity.functions_relaxivity import (
+from dcmri.functions_relaxivity import (
    relax_t2s,
    relax_t2,
    relax_t1,
    conc_t1,
 )
-from dcmri.bloch.functions_mz import (
+from dcmri.functions_bloch.mz import (
     Mz_ss, 
     Mz_ss_spgr, 
     Mz_ss_pr_spgr,
@@ -201,7 +202,7 @@ from dcmri.bloch.functions_mz import (
     Mz_prop,
     Mz_prop_pr_spgr,
 )
-from dcmri.bloch.functions_mz_vectorized import (
+from dcmri.functions_bloch.mz_vectorized import (
     Mz_ss_vectorized,
     Mz_ss_spgr_vectorized,
     Mz_ss_pr_spgr_vectorized,
@@ -211,7 +212,7 @@ from dcmri.bloch.functions_mz_vectorized import (
     Mz_prop_spgr_vectorized,
     Mz_prop_pr_spgr_vectorized,
 )
-from dcmri.bloch.functions_mz_dyn import (
+from dcmri.functions_bloch.mz_dyn import (
     Mz_wrapper_k_all,
     Mz_dyn,
     Mz_dyn_spgr,
@@ -222,7 +223,7 @@ from dcmri.bloch.functions_mz_dyn import (
     Mz_dyn_ss_spgri, 
     Mz_dyn_se,
 )
-from dcmri.bloch.functions_mz_dyn_k0 import (
+from dcmri.functions_bloch.mz_dyn_k0 import (
     Mz_wrapper_k0,
     Mz_dyn_k0,
     Mz_dyn_k0_spgr,
@@ -233,11 +234,14 @@ from dcmri.bloch.functions_mz_dyn_k0 import (
     Mz_dyn_ss_k0_spgri,
     Mz_dyn_k0_se,
 )
-from dcmri.bloch.functions_mxy import (
+from dcmri.functions_bloch.mxy import (
     mz_readout,
     mz_readout_wrapper,
 )
-from dcmri.inverse.functions import (
+from dcmri.functions_signal import (
+    signal_rice, 
+)
+from dcmri.functions_inverse import (
     estimate_bat,
     conc_dce,
     conc_dsc,
@@ -246,23 +250,49 @@ from dcmri.inverse.functions import (
     vfa_nonlinear,
     vfa_linear,
 )
-from dcmri.dro.functions_aif import (
+from dcmri.functions_dro.functions_aif import (
     aif_parker,
     aif_tristan,
     aif_tristan_rat,
 )
-from dcmri.dro.phantoms import (
+from dcmri.functions_dro.phantoms import (
     shepp_logan,
 )
-
+from .core.quantity import (
+    Qty
+)
 from dcmri.core.module import (
     Module,
-    InvalidConfig,
+    InvalidState,
 )
-from dcmri.kinetics.modules_pars import (
-    ParsTissueX,
+from dcmri.modules_tissues.modules_generic import (
+    RelaxivityGeneric,
+    WaterExchangeGeneric,
 )
-from dcmri.kinetics.modules_conc import (
+from dcmri.modules_tissues.modules_tissue_x import (
+    KineticsTissueX,
+    RelaxivityTissueX,
+    WaterExchangeTissueX,
+)
+from dcmri.modules_tissues.modules_liver import (
+    RelaxivityLiver,
+    WaterExchangeLiver,
+)
+from dcmri.modules_tissues.modules_kidney import (
+    RelaxivityKidney,
+    WaterExchangeKidney,
+)
+from dcmri.modules_tissues.modules_artery import (
+    RelaxivityArtery,
+    WaterExchangeArtery,
+)
+from dcmri.modules_kinetics_flux import (
+    Flux,
+    FluxInjection,
+    FluxAorta,
+    FluxTissueX
+)
+from dcmri.modules_kinetics_conc import (
     Conc,
     ConcAorta,
     ConcAortaKidneys,
@@ -274,78 +304,58 @@ from dcmri.kinetics.modules_conc import (
     ConcTissueX,  
     ConcTissueLS, 
 )
-from dcmri.kinetics.modules_flux import (
-    Flux,
-    FluxInjection,
-    FluxAorta,
-    FluxTissueX
-)
-from dcmri.relaxivity.modules_rois import (
-    RelaxivityGeneric,
-    RelaxivityArtery,
-    RelaxivityTissueX,
-    RelaxivityLiver,
-    RelaxivityKidney,
-)
-from dcmri.relaxivity.modules_tissue import (
+from dcmri.modules_relaxivity import (
     R1,
     R2,
     R2s,
     Relax,
     ConcToRelax,
 )
-from dcmri.bloch.modules_rois import (
-    WaterExchangeGeneric,
-    WaterExchangeArtery,
-    WaterExchangeTissueX,
-    WaterExchangeLiver,
-    WaterExchangeKidney,
-)
-from dcmri.bloch.modules_tissue import (
+
+from dcmri.modules_bloch import (
     MzInflowPrep,
     MzPrep,
     MxyReadMz,
     Magnetization,
 )
-from dcmri.signal.modules_tissue import (
+from dcmri.modules_signal import (
     Signal,
     RelaxToSignal,
     ConcToSignal,
-    signal_rice, # TODO: different module
 )
-from dcmri.inverse.modules import (
+from dcmri.modules_signal_to_conc import (
     SignalToConc
 )
 
-# Forward Models
-from dcmri.forward.aorta import Aorta
-from dcmri.forward.liver import Liver
-from dcmri.forward.kidney import Kidney
-from dcmri.forward.cort_med import CortMed
-from dcmri.forward.tissue_x import TissueX
-from dcmri.forward.tissue_ls import TissueLS
-from dcmri.forward.aorta_liver import AortaLiver
-from dcmri.forward.aorta_liver_drug import AortaLiverDrug
-from dcmri.forward.aorta_liver_split import AortaLiverSplit
-from dcmri.forward.aorta_liver_split_drug import AortaLiverSplitDrug
-from dcmri.forward.aorta_portal_liver import AortaPortalLiver
-from dcmri.forward.aorta_kidneys import AortaKidneys
+# # Forward Models
+from dcmri.modules_forward.aorta import Aorta
+# from dcmri.modules_forward.liver import Liver
+# from dcmri.modules_forward.kidney import Kidney
+# from dcmri.modules_forward.cort_med import CortMed
+# from dcmri.modules_forward.tissue_x import TissueX
+# from dcmri.modules_forward.tissue_ls import TissueLS
+from dcmri.modules_forward.aorta_liver import AortaLiver
+# from dcmri.modules_forward.aorta_liver_drug import AortaLiverDrug
+from dcmri.modules_forward.aorta_liver_split import AortaLiverSplit
+# from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug
+from dcmri.modules_forward.aorta_portal_liver import AortaPortalLiver
+from dcmri.modules_forward.aorta_kidneys import AortaKidneys
 
-# Inverse models
-from dcmri.inverse.aorta import InverseAorta
-from dcmri.inverse.aorta_liver import InverseAortaLiver
-from dcmri.inverse.aorta_portal_liver import InverseAortaPortalLiver
-from dcmri.inverse.aorta_kidneys import InverseAortaKidneys
-from dcmri.inverse.aorta_liver_drug import InverseAortaLiverDrug
-from dcmri.inverse.aorta_liver_split import InverseAortaLiverSplit
-from dcmri.inverse.aorta_liver_split_drug import InverseAortaLiverSplitDrug
-from dcmri.inverse.liver import InverseLiver
-from dcmri.inverse.kidney import InverseKidney
-from dcmri.inverse.cort_med import InverseCortMed
-from dcmri.inverse.tissue_x import InverseTissueX
-from dcmri.inverse.tissue_ls import InverseTissueLS
+# # Inverse models
+# from dcmri.modules_inverse.aorta import InverseAorta
+# from dcmri.modules_inverse.aorta_liver import InverseAortaLiver
+# from dcmri.modules_inverse.aorta_portal_liver import InverseAortaPortalLiver
+# from dcmri.modules_inverse.aorta_kidneys import InverseAortaKidneys
+# from dcmri.modules_inverse.aorta_liver_drug import InverseAortaLiverDrug
+# from dcmri.modules_inverse.aorta_liver_split import InverseAortaLiverSplit
+# from dcmri.modules_inverse.aorta_liver_split_drug import InverseAortaLiverSplitDrug
+# from dcmri.modules_inverse.liver import InverseLiver
+# from dcmri.modules_inverse.kidney import InverseKidney
+# from dcmri.modules_inverse.cort_med import InverseCortMed
+# from dcmri.modules_inverse.tissue_x import InverseTissueX
+# from dcmri.modules_inverse.tissue_ls import InverseTissueLS
 
 
-from dcmri.dro.modules import (
-    Parker,
-)
+# from dcmri.modules_dro import (
+#     Parker,
+# )

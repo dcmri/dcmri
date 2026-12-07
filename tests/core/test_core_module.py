@@ -1,281 +1,242 @@
 import numpy as np
+import dcmri as dc
 
-from dcmri.core.module import Module
+
+default_data = {
+    'x': 1.0, 'x_1': 1.0,
+    'gain': 2.0, 'c': 3, 'ymax': 5.0,
+    'gain_1': 2.0, 'c_1': 3, 'ymax_1': 5.0,
+    'gain_2': 4.0, 'c_2': 1, 'ymax_2': 10.0,
+}
 
 
-def test_data():
-    return {
-        'XX': 1,
-        'S0': 100 * np.arange(50),
-        'R1': 5 * np.arange(50),
-        'BAT': 2,
-        'ZZ': 10
+class Gain(dc.Module):
+    _options = {
+        'offset': {True, False},
+        'kind': {'linear', 'saturating'},
+        'mode': {'plain', 'with_peak'},
     }
-
-def test_nested_data():
-    return {
-        'XX': 1,
-        'S0_1': 100 * np.arange(50),
-        'S0_2': 10 * np.arange(50),
-        'R1_1': 5 * np.arange(50),
-        'R1_2': 10 * np.arange(50),
-        'BAT_1': 2,
-
-        # Extra data not used as inputs
-        'ZZ_1': 10,
-        'ZZ_2': 10,
+    _default_state = {
+        'offset': False, 
+        'kind': 'linear', 
+        'mode': 'with_peak'
     }
+    def _run(self, p):
+        y = p['gain'] * p['x']
+        if self._state['offset']:
+            y += p['c']
+        if self._state['kind'] == 'saturating':
+            y = np.minimum(y, p['ymax'])
+        return {'y': y, 'peak': np.max(y)}
 
-class FaultyModule1(Module):
-    configs = {
-        'mode': {'A', 'B'}
-    }
-    defaults = {
-        'mode': 'A',
-    }   
-    def outputs(self):
-        if self.config['mode'] == 'A':
-            return {'aa'}
-        else:
-            return {'bb'}
-    def __call__(self, t, x, data: dict=None, **kwargs):
-        p = self.map_data(data, kwargs)
-        return 0
-
-class FaultyModule2(Module):
-    configs = {
-        'mode': {'A', 'B'}
-    }
-    defaults = {
-        'mode': 'A',
-    }
-    def inputs(self):
-        if self.config['mode'] == 'A':
-            return {'a'}
-        else:
-            return {'b'}   
-    def __call__(self, t, x, data: dict=None, **kwargs):
-        p = self.map_data(data, kwargs)
-        return 0
-    
-class FaultyModule3(Module):
-    configs = {
-        'mode': {'A', 'B'}
-    }
-    defaults = {
-        'mode': 'A',
-    }
-    def inputs(self):
-        if self.config['mode'] == 'A':
-            return {'a'}
-        else:
-            return {'b'}   
-    def outputs(self):
-        if self.config['mode'] == 'A':
-            return {'aa'}
-        else:
-            return {'bb'}
-
-
-# --- Mock Concrete Class Implementation for testing ---
-class MockModule(Module):
-    configs = {
-        'order': {'linear', 'nonlinear'}
-    }
-    defaults = {
-        'order': 'linear',
-    }
-
-    def inputs(self):
-        if self.config['order'] == 'linear':
-            return {'XX', 'S0', 'R1'}
-        else:
-            return {'XX', 'S0', 'R1', 'BAT'}   
-
-    def outputs(self): 
-        return {'YY'} 
-
-    def __call__(self, t, x, data: dict=None, **kwargs):
-        p = self.map_data(data, kwargs)
-        if self.config['order'] == 'linear':
-            return {'YY': p['XX'] + p['S0'][x] * (1 + p['R1'][x] * t)}
-        else:
-            return {'YY': p['XX'] + p['S0'][x] * (1 + p['R1'][x] * t + p['BAT'] * ((1 + t) ** 2))}
-
-
-class NestedModule(Module):
-    configs = {
-        'order_1': {'linear', 'nonlinear'},
-        'order_2': {'linear', 'nonlinear'},
-    }  
-    defaults = {
-        'order_1': 'linear',
-        'order_2': 'nonlinear',
-    }
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self.set_config(config)
-
-        self._module_1 = MockModule(order=self.config['order_1'])
-        self._module_2 = MockModule(order=self.config['order_2'])
-
-        # XX is a shared input and not mapped
-        imap_1 = {i: f'{i}_1' for i in self._module_1.inputs() if i not in {'XX'}}
-        imap_2 = {i: f'{i}_2' for i in self._module_2.inputs() if i not in {'XX'}}
-
-        self._module_1.map_inputs(imap_1)
-        self._module_2.map_inputs(imap_2)
-
-        self.map_io(imap, omap)
-
-    def inputs(self):
-        inputs = set()
-        inputs |= self._module_1.mapped_inputs()
-        inputs |= self._module_2.mapped_inputs()
-        inputs -= {'BAT_2'}
+    def _inputs(self):
+        inputs = {'x', 'gain'}
+        if self._state['offset']:
+            inputs |= {'c'}
+        if self._state['kind'] == 'saturating':
+            inputs |= {'ymax'}
         return inputs
 
-    def outputs(self): 
-        return {'YY', 'YY_1', 'YY_2'}
+    def _outputs(self):
+        outputs = {'y'}
+        if self._state['mode'] == 'with_peak':
+            outputs |= {'peak'}
+        return outputs
 
-    def __call__(self, t, x, data: dict=None, **override) -> dict:
-        p = self.map_data(data, override)
 
-        p['BAT_2'] = 10
 
-        result_1 = self._module_1(t, x, p)
-        result_2 = self._module_2(t, x, p)
-        return {
-            'YY': result_1['YY'] + result_2['YY'],
-            'YY_1': result_1['YY'], 
-            'YY_2': result_2['YY'],
-        }
+class Chain(dc.Module):
+    _options = {
+        'kind': Gain._options['kind'],
+        'mode': Gain._options['mode'],
+        'offset_1': Gain._options['offset'],
+        'offset_2': Gain._options['offset'],
+    }
+    _default_state = {
+        'kind': Gain._default_state['kind'],
+        'mode': Gain._default_state['mode'],
+        'offset_1': Gain._default_state['offset'],
+        'offset_2': Gain._default_state['offset'],
+    }
+    def _init(self):
+        self._first = Gain().map(
+            imap = {'gain':'gain_1', 'c':'c_1', 'ymax':'ymax_1'},
+            omap = {'y':'y_1'},
+            smap = {'offset':'offset_1', 'mode': 'fixed'},
+        ).set({'fixed':'plain'})
 
-def test_faulty_modules():
-    try:
-        FaultyModule1()
-    except:
-        pass
-    else:
-        assert False
-    try:
-        FaultyModule2().outputs()
-    except:
-        pass
-    else:
-        assert False
-    try:
-        FaultyModule3()()
-    except:
-        pass
-    else:
-        assert False
-    print("-> test_super passed!")
+        self._second = Gain().map(
+            imap = {'x':'y_1', 'gain':'gain_2', 'c':'c_2', 'ymax':'ymax_2'},
+            smap = {'offset': 'offset_2'},
+        )
+    def _set(self, state):
+        self._first.set(state)
+        self._second.set(state)
 
-def test_nested_module():
-    t = np.arange(3)
+    def _inputs(self):
+        inputs = self._first.inputs | self._second.inputs
+        inputs -= self._first.outputs
+        return inputs
+
+    def _outputs(self):
+        return self._second.outputs
+
+    def _run(self, data):
+        data |= self._first.run(data)
+        data |= self._second.run(data)
+        return data
+
+
+class Add(dc.Module):
+    _options = {'mode': Gain._options['mode']}
+    _default_state = {'mode': Gain._default_state['mode']}
+
+    def _inputs(self):
+        return {'x_1', 'x_2'}
+
+    def _outputs(self):
+        return {'y'} if self._state['mode']=='plain' else {'y', 'peak'}
+
+    def _run(self, data):
+        y = data['x_1'] + data['x_2']
+        return {'y': y, 'peak': np.max(y)}
+
+
+class ChainGain(dc.Module):
+    _options = {
+        'mode': Gain._options['mode'],
+        'kind_1': Gain._options['kind'],
+        'kind_2': Gain._options['kind'],
+        'offset_1': Gain._options['offset'],
+        'offset_2': Gain._options['offset'],
+    }
+    _default_state = {
+        'mode': Gain._default_state['mode'],
+        'kind_1': Gain._default_state['kind'],
+        'kind_2': Gain._default_state['kind'],
+        'offset_1': Gain._default_state['offset'],
+        'offset_2': Gain._default_state['offset'],
+    }
+    def _init(self):
+        self._gain = Gain().map(
+            imap = {'gain':'gain_2', 'c':'c_2', 'ymax':'ymax_2'},
+            omap = {'y':'y_2'},
+            smap = {'offset':'offset_2', 'kind': 'kind_2', 'mode': 'fixed'},
+        ).set({'fixed':'plain'})
+
+        self._chain = Chain().map(
+            imap = {'gain_2':'gain_1', 'c_2':'c_1', 'ymax_2':'ymax_1'},
+            omap = {'y':'y_1'},
+            smap = {'kind': 'kind_1', 'mode': 'fixed'},
+        ).set({'fixed':'plain'})
+
+        self._add = Add().map(
+            imap = {'x_1': 'y_1', 'x_2': 'y_2'}
+        )
+    def _set(self, state):
+        self._gain.set(state)
+        self._chain.set(state)
+        self._add.set(state)
+
+    def _inputs(self):
+        return self._gain.inputs | self._chain.inputs
+
+    def _outputs(self):
+        return self._add.outputs
+
+    def _run(self, data):
+        data = self._gain.run(data) | self._chain.run(data)
+        return self._add.run(data)
+
+
+class Toggle(dc.Module):
+    _options = ChainGain._options | {'parallel': {True, False}}
+    _default_state = ChainGain._default_state | {'parallel': True}
+
+    def _init(self):
+        self._first = ChainGain().map(omap={'y': 'y_1'})
+        self._second = ChainGain()
+        self._add = Add().map(imap={'x_1':'y_1', 'x_2':'y_2'})
+
+    def _set(self, state):
+        if state['parallel']:
+            self._second.map(imap={'x': 'x'}, omap={'y': 'y_2'})
+        else:
+            self._second.map(imap={'x': 'y_1'}, omap={'y': 'y'})
+        self._first.set(state)
+        self._second.set(state)
+        self._add.set(state)
+
+    def _inputs(self):
+        return self._first.inputs
+
+    def _outputs(self):
+        if self._state['parallel']:
+            return self._add.outputs
+        else:
+            return self._second.outputs
+
+    def _run(self, data):
+        data |= self._first.run(data)
+        data |= self._second.run(data)
+        if self._state['parallel']:
+            return self._add.run(data)
+        else:
+            return data
+        
+
+
+def test_docs():
+
+    # Data for testing - defaults except for inputs
+    x = np.array([1.0, 2.0, 3.0])
+    data = default_data | {'x': x, 'x_1': x}
+
+    model = Gain()
+    assert 'offset' in model.settings
+    assert 'c' not in model.inputs
+
+    model.map(
+        smap = {'offset': 'offset_1', 'mode': 'mode_1'}, 
+        imap = {'x': 'x_1', 'gain': 'gain_1'},
+        omap = {'peak': 'peak_1'}
+    )
+    assert 'offset' not in model.settings
+    assert 'offset' not in model.state
+    assert 'c' not in model.inputs
+    assert model.state['offset_1'] == False
     
-    data = test_nested_data()
-    mdl = NestedModule()
-    mdl(t, 9, data)
-    
-    # Correct input mapping  
-    mdl = NestedModule({'XX':'QQ'})
+    # This does not do anything (invalid key sliently dropped)
+    model.set({'offset': True})
+    assert model.state['offset_1'] == False
+    model.set({'offset_1': True})
+    assert model.state['offset_1'] == True
 
-    # Error because QQ is not in data
-    try:
-        mdl(t, 9, data)
-    except:
-        pass
-    else:
-        assert False
+    model.set({'offset_1': True, 'kind': 'saturating'})
+    model.run(data)
 
-    # Error because QQ is not in data
-    try:
-        mdl(t, 9)
-    except:
-        pass
-    else:
-        assert False
+    model = Chain().set({'offset_1': True, 'offset_2': True})
+    assert {'c_1', 'c_2'} < model.inputs
+    model.run(data)
 
-    data['QQ'] = 5
+    ChainGain().set({
+        'offset_1': True, 
+        'offset_2': True, 
+        'kind_1': 'saturating', 
+    }).run(data)
 
-    # Error data is not a dict (wrong arg order)
-    try:
-        mdl(data, t, 9)
-    except:
-        pass
-    else:
-        assert False
+    model = Toggle()
+    result_parallel = model.run(data)
+    model.set({'parallel': False})
+    result_serial = model.run(data)
 
-    mdl(t, 9, data)
-    mdl(t, 9, data, QQ=10)
+    assert result_serial['peak'] > result_parallel['peak']
 
-    assert 'BAT_2' not in data # Internal derived data are not saved
-
-    assert 'QQ' in mdl.mapped_inputs()
-    assert 'XX' not in mdl.mapped_inputs()
-    assert 'XX' in mdl.inputs()
-    assert 'BAT_2' not in mdl.mapped_inputs() # BAT_2 = constant
-    assert 'BAT_1' not in mdl.mapped_inputs() # default = linear
-
-    # If order_1 = nonlinear, BAT_1 is an input
-    mdl = NestedModule(order_1='nonlinear')
-    assert 'BAT_1' in mdl.mapped_inputs()
-
-    
-
-
-
-def test_module():
-    try:
-        MockModule(order='quadratic') # false value
-    except:
-        pass
-    else:
-        assert False
-
-    t = np.arange(3)
-
-    # Intialize without arguments
-    data = test_data()
-    model = MockModule()
-    result = model(t, 9, data) 
-    assert result['YY'][0] == 901
-
-    # Overwrite defaults
-    data = test_data()
-    model = MockModule(order='linear')
-    result = model(t, 9, data) 
-    assert result['YY'][0] == 901
-
-    # Non-default config
-    data = test_data()
-    model = MockModule(order='nonlinear')
-    result = model(t, 9, data) 
-    assert result['YY'][0] == 2701
-
-    # Use input map
-    data = test_data()
-    model = MockModule({'XX': 'ZZ'})
-    result = model(t, 9, data) 
-    assert result['YY'][0] == 910
-
-    # Missing data
-    data = test_data()
-    model = MockModule()
-    data.pop('XX')
-    try:
-        model(t, 9, data) 
-    except:
-        pass
-    else:
-        assert False
+    i, o = Toggle.all_io()
 
 
 if __name__ == '__main__':
-    test_faulty_modules()
-    test_module()
-    test_nested_module()
+    test_docs()
 
     print("==================================================")
     print(f"All Module tests passing!")

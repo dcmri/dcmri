@@ -1,7 +1,7 @@
 import numpy as np
 import dcmri as dc
 
-from dcmri.signal.modules_tissue import RelaxToSignal
+from dcmri.modules_signal import RelaxToSignal
 
 QVALUES = {k: v['init'] for k, v in dc.all_quantities().items()}
 

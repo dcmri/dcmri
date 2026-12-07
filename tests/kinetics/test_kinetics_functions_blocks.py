@@ -3,7 +3,7 @@ from scipy.integrate import trapezoid
 import matplotlib.pyplot as plt
 
 import dcmri as dc
-import dcmri.kinetics.functions_blocks as functions_blocks
+import dcmri.functions_kinetics.functions_blocks as functions_blocks
 
 def test_flux_plucom():
     t = [0, 5, 15, 30, 60]
