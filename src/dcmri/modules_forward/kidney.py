@@ -97,68 +97,62 @@
 # +---------------------------------------------------------------------------------------------------------------------------+
 
 from copy import deepcopy
-import numpy as np
 
-from dcmri.core.quantity import Qty
+import numpy as np
+import matplotlib.pyplot as plt
+
+from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.sequences import sequence_channels
 from dcmri.core.module import Module
-
 from dcmri.modules_tissues.modules_kidney import RelaxivityKidney, WaterExchangeKidney
-
 from dcmri.modules_kinetics_conc import ConcKidney
 from dcmri.modules_signal import ConcToSignal
 
 
 roi = 'ki'
 
-tissue_rel = RelaxivityKidney
-tissue_wex = WaterExchangeKidney
+options = deepcopy(
+    ConcToSignal._options | 
+    WaterExchangeKidney._options | 
+    RelaxivityKidney._options | 
+    ConcKidney._options)
+options['inflow'].discard('inlet')
+options.pop('tof_corr')
 
-configs = deepcopy(ConcToSignal._options | tissue_wex._options | tissue_rel._options | ConcKidney._options)
-defaults = deepcopy(ConcToSignal._default_state | tissue_wex._default_state | tissue_rel._default_state | ConcKidney._default_state)
-
-configs['inflow'].discard('inlet')
-configs.pop('tof_corr')
-
-defaults.pop('tof_corr')
+default_state = deepcopy(
+    ConcToSignal._default_state | 
+    WaterExchangeKidney._default_state | 
+    RelaxivityKidney._default_state | 
+    ConcKidney._default_state)
+default_state.pop('tof_corr')
 
 
 class Kidney(Module):
     """Whole-body model for the aorta and liver signal."""
+    _options = options
+    _default_state = default_state
 
-    configs = configs
-    defaults = defaults
+    def _init(self):
+        self._conc = ConcKidney()
+        self._conc_to_signal = ConcToSignal()
+        self._tissue_rel = RelaxivityKidney()
+        self._tissue_wex = WaterExchangeKidney()
 
-    _all_inputs = {'TR', 'TE2', 'c_ar', 'R1_c', 'v_u', 'S0_ki', 'v_ki', 'NSR_ki', 'FF', 'Nk0', 'v_b', 'tstart', 'F_u', 'iz', 'TA', 'iStrig_ki', 'TE', 'v_c', 'v_p_ki', 'T_ar', 'Nz', 'F_p_ki', 'B1corr_ki', 'Scal_ki', 'TE1', 'h_u', 'me', 'TP', 'FA', 'agent', 'dt', 'PSw', 'PA', 'R1_b', 'R1_u', 'T_u', 'F_b_ki', 'field_strength', 'iScal_ki', 'TD', 'Nph'}
-    _all_outputs = {'tR_ki', 'R1i_ki', 'tM_ki', 'S0_ki', 'C_ki', 'F_u', 'tS_ki', 'R1_ki', 'R2_ki', 'M_ki', 'R2s_ki', 'tC_ki', 'S_ki'}
+    def _set(self, state:dict=None):
+        self._conc.set(state)
+        self._conc_to_signal.set(state)
+        self._tissue_rel.set(state)
+        self._tissue_wex.set(state)
 
-    def _run(self, p: dict=None) -> dict:
-        p |= self._conc(p)
-        p |= self._tissue_rel(p) 
-        p |= self._tissue_wex(p) 
+        self._conc.map(omap={'ci_ki': 'ci_ki_in'})
 
-        p['tacq'] = p['dt'] * (p['ci_ki_in'].size - 1)
-        p |= self._conc_to_signal(p)
-
-        return p
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-
-        omap = {'ci_ki': 'ci_ki_in'}
-        self._conc = ConcKidney(omap=omap, **self.config)
-
-        iomap_roi = {k: Qty(k, roi=roi).key for k in tissue_rel.all_outputs() | tissue_wex.all_outputs()}
-
-        self._tissue_rel = tissue_rel(iomap=iomap_roi, **self.config)
-        self._tissue_wex = tissue_wex(iomap=iomap_roi, **self.config)
+        iomap_roi = {k: Qty(k, roi=roi).key for k in self._tissue_rel._outputs() | self._tissue_wex._outputs()}
+        self._tissue_rel.map(imap=iomap_roi, omap=iomap_roi)
+        self._tissue_wex.map(imap=iomap_roi, omap=iomap_roi)
 
         iomap_roi |= {'ci': 'ci_ki_in'}
         iomap_roi |= {k: Qty(k, roi=roi).key for k in {'tC', 'C', 'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr', 'S', 'M', 'R1', 'R1i', 'R2', 'R2s', 'tR', 'tM', 'tS'}}
-
-        self._conc_to_signal = ConcToSignal(iomap=iomap_roi, **self.config)
-
-        self.map_io(imap, omap)
+        self._conc_to_signal.map(imap=iomap_roi, omap=iomap_roi)
 
     def _inputs(self) -> set:
         inputs = self._conc.inputs
@@ -167,10 +161,9 @@ class Kidney(Module):
         inputs |= self._conc_to_signal.inputs
 
         inputs -= {'tacq'}
-        inputs -= self._conc.new_outputs()
-        inputs -= self._tissue_rel.new_outputs()
-        inputs -= self._tissue_wex.new_outputs()
-        # inputs -= self._conc_to_signal.new_outputs()
+        inputs -= (self._conc.outputs - self._conc.inputs)
+        inputs -= (self._tissue_rel.outputs - self._tissue_rel.inputs)
+        inputs -= (self._tissue_wex.outputs - self._tissue_wex.inputs)
         return inputs 
     
     def _outputs(self) -> set:
@@ -178,6 +171,18 @@ class Kidney(Module):
         outputs |= self._conc_to_signal.outputs
         outputs -= {'ci_ki_in'} 
         return outputs
+
+    def _run(self, p: dict=None) -> dict:
+        p |= self._conc.run(p)
+        p |= self._tissue_rel.run(p) 
+        p |= self._tissue_wex.run(p) 
+
+        p['tacq'] = p['dt'] * (p['ci_ki_in'].size - 1)
+        p |= self._conc_to_signal.run(p)
+        return p
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data:dict=None): 
         p = self._default_data()
@@ -196,4 +201,14 @@ class Kidney(Module):
         ci = np.ones(nt)
         p['c_ar'] = ci
 
-        return self.input_data(p, data)
+        return p if data is None else p | data
+
+    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+        plt.plot(results['tS_ki'], results['S_ki'][0, 0, :], 'ro')
+
+        if fname: 
+            plt.savefig(fname)
+        if show: 
+            plt.show()
+        else: 
+            plt.close() 

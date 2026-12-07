@@ -2,6 +2,7 @@ import numpy as np
 
 from dcmri.core.quantity import quantity_data
 from dcmri.core.module import Module, InvalidState
+from dcmri.core.sequences import get_sequence
 from dcmri.functions_relaxivity import relax_t2s
 
 
@@ -407,7 +408,17 @@ class Relax(Module):
         self._R2 = R2()
         self._R2s = R2s()
 
-    def _set(self, state):
+    def _set(self, state, sequence=None):
+        # Avoid computing irrelevant weightings
+        if sequence is not None:
+            props = get_sequence('tissue_params', sequence)
+            if 'R1' not in props:
+                state = state | {'t1_relaxation': None}
+            if 'R2' not in props:
+                state = state | {'t2_relaxation': None}            
+            if 'R2s' not in props:
+                state = state | {'t2s_relaxation': None}
+
         if state['t1_relaxation'] is not None:
             self._R1.set(state)
         if state['t2_relaxation'] is not None:
@@ -517,8 +528,8 @@ class ConcToRelax(Module):
     def _init(self):
         self._relax_tissue = Relax()
 
-    def _set(self, state):
-        self._relax_tissue.set(state)
+    def _set(self, state, sequence=None):
+        self._relax_tissue.set(state, sequence=sequence)
 
         if state['inflow'] == 'pool': 
             if state['t1_relaxation'] is None:

@@ -329,15 +329,15 @@ from dcmri.modules_signal_to_conc import (
 
 # # Forward Models
 from dcmri.modules_forward.aorta import Aorta
-# from dcmri.modules_forward.liver import Liver
-# from dcmri.modules_forward.kidney import Kidney
-# from dcmri.modules_forward.cort_med import CortMed
-# from dcmri.modules_forward.tissue_x import TissueX
-# from dcmri.modules_forward.tissue_ls import TissueLS
+from dcmri.modules_forward.liver import Liver
+from dcmri.modules_forward.kidney import Kidney
+from dcmri.modules_forward.cort_med import CortMed
+from dcmri.modules_forward.tissue_x import TissueX
+from dcmri.modules_forward.tissue_ls import TissueLS
 from dcmri.modules_forward.aorta_liver import AortaLiver
-# from dcmri.modules_forward.aorta_liver_drug import AortaLiverDrug
+from dcmri.modules_forward.aorta_liver_drug import AortaLiverDrug
 from dcmri.modules_forward.aorta_liver_split import AortaLiverSplit
-# from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug
+from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug
 from dcmri.modules_forward.aorta_portal_liver import AortaPortalLiver
 from dcmri.modules_forward.aorta_kidneys import AortaKidneys
 

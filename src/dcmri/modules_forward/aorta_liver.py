@@ -297,9 +297,7 @@ class AortaLiver(Module):
                 f'Scal_{roi}': Scal, 
                 'BAT_2': 90, # default is the same as BAT_1
             }
-        if data is not None:
-            p |= data
-        return p
+        return p if data is None else p | data
 
     def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
         plt.plot(results['tS_ao'], results['S_ao'][0, 0, :], 'ro')

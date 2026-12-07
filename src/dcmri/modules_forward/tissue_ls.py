@@ -81,13 +81,14 @@
 # +-----------------------------------------------------------------------------------------------------+
 
 from copy import deepcopy
-import numpy as np
 
+import numpy as np
+import matplotlib.pyplot as plt
+
+from dcmri.core.quantity import quantity_data
 from dcmri.core.module import Module
 from dcmri.core.sequences import sequence_channels
-
 from dcmri.modules_tissues.modules_generic import RelaxivityGeneric, WaterExchangeGeneric
-
 from dcmri.modules_kinetics_conc import ConcTissueLS
 from dcmri.modules_signal import ConcToSignal
 
@@ -95,46 +96,40 @@ from dcmri.modules_signal import ConcToSignal
 tissue_rel = RelaxivityGeneric
 tissue_wex = WaterExchangeGeneric
 
-configs = deepcopy(ConcToSignal._options | tissue_wex._options | tissue_rel._options | ConcTissueLS._options)
-defaults = deepcopy(ConcToSignal._default_state | tissue_wex._default_state | tissue_rel._default_state | ConcTissueLS._default_state)
+options = deepcopy(
+    ConcToSignal._options | 
+    WaterExchangeGeneric._options | 
+    RelaxivityGeneric._options | 
+    ConcTissueLS._options)
+options['inflow'].discard('inlet')
 
-configs['inflow'].discard('inlet')
+default_state = deepcopy(
+    ConcToSignal._default_state | 
+    WaterExchangeGeneric._default_state | 
+    RelaxivityGeneric._default_state | 
+    ConcTissueLS._default_state)
+
 for discard in ['tof_corr', 'water_exchange']:
-    configs.pop(discard, None)
-    defaults.pop(discard, None)
+    options.pop(discard, None)
+    default_state.pop(discard, None)
 
 
 class TissueLS(Module):
     """Whole-body model for linear and stationary tissues."""
+    _options = options
+    _default_state = default_state
 
-    configs = configs
-    defaults = defaults
+    def _init(self):
+        self._conc = ConcTissueLS()
+        self._tissue_rel = RelaxivityGeneric()
+        self._tissue_wex = WaterExchangeGeneric()
+        self._conc_to_signal = ConcToSignal()
 
-    _all_inputs = {'TD', 'me', 'B1corr', 'iStrig', 'TA', 'TE1', 'dt', 'TR', 'F_b', 'FA', 'TE', 'Scal', 'NSR', 'ci', 'v_t', 'irf', 'Nz', 'iz', 'agent', 'tstart', 'TE2', 'R1_t', 'S0', 'Nph', 'iScal', 'TP', 'Nk0', 'PA', 'field_strength'}
-    _all_outputs = {'C', 'tR', 'R2', 'tC', 'S0', 'tM', 'R2s', 'tS', 'R1i', 'M', 'R1', 'S'}
-
-    def _run(self, p: dict=None) -> dict:
-        p |= self._conc(p)
-
-        p['tacq'] = p['dt'] * (p['ci'].size - 1)
-        p['v_t'] = [p['v_t']]
-        p['R1_t'] = [p['R1_t']]
-
-        p |= self._tissue_rel(p) 
-        p |= self._tissue_wex(p) 
-        p |= self._conc_to_signal(p)
-
-        return p
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-
-        self._conc = ConcTissueLS(**self.config)
-        self._tissue_rel = RelaxivityGeneric(**self.config)
-        self._tissue_wex = WaterExchangeGeneric(**self.config)
-        self._conc_to_signal = ConcToSignal(**self.config)
-
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._conc.set(state)
+        self._tissue_rel.set(state)
+        self._tissue_wex.set(state)
+        self._conc_to_signal.set(state)
 
     def _inputs(self) -> set:
         inputs = {'v_t', 'R1_t'}
@@ -144,15 +139,31 @@ class TissueLS(Module):
         inputs |= self._conc_to_signal.inputs
 
         inputs -= {'tacq'}
-        inputs -= self._conc.new_outputs()
-        inputs -= self._tissue_rel.new_outputs()
-        inputs -= self._tissue_wex.new_outputs()
+        inputs -= (self._conc.outputs - self._conc.inputs)
+        inputs -= (self._tissue_rel.outputs - self._tissue_rel.inputs)
+        inputs -= (self._tissue_wex.outputs - self._tissue_wex.inputs)
         return inputs 
     
     def _outputs(self) -> set:
         outputs = self._conc.outputs
         outputs |= self._conc_to_signal.outputs 
         return outputs
+
+    def _run(self, p: dict=None) -> dict:
+        p |= self._conc.run(p)
+
+        p['tacq'] = p['dt'] * (p['ci'].size - 1)
+        p['v_t'] = [p['v_t']]
+        p['R1_t'] = [p['R1_t']]
+
+        p |= self._tissue_rel.run(p) 
+        p |= self._tissue_wex.run(p) 
+        p |= self._conc_to_signal.run(p)
+
+        return p
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data:dict=None): 
         n0, nt = 1, 180
@@ -173,4 +184,14 @@ class TissueLS(Module):
             'ci': ci,
             'irf': p['irf'] * np.ones(nt)
         }
-        return self.input_data(p, data)
+        return p if data is None else p | data
+
+    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+        plt.plot(results['tS'], results['S'][0, 0, :], 'ro')
+
+        if fname is not None: 
+            plt.savefig(fname=fname)
+        if show: 
+            plt.show()
+        else: 
+            plt.close()

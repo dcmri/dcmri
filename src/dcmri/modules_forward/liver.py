@@ -1,6 +1,6 @@
  
 # +--------------------------------------------------------------------------------------------------+
-# |                               Liver - all configs (n = 12)                                |
+# |                               Liver - all options (n = 12)                                |
 # +----------------+--------------------------------------------------------------------+------------+
 # | Key            | Values                                                             | Default    |
 # +----------------+--------------------------------------------------------------------+------------+
@@ -101,64 +101,62 @@
 # +-------------------------------------------------------------------------------------------------------------------+
 
 from copy import deepcopy
-import numpy as np
 
-from dcmri.core.quantity import Qty
+import numpy as np
+import matplotlib.pyplot as plt
+
+from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.module import Module
 from dcmri.core.sequences import sequence_channels
-
 from dcmri.modules_tissues.modules_liver import RelaxivityLiver, WaterExchangeLiver
-
 from dcmri.modules_kinetics_conc import ConcLiver
 from dcmri.modules_signal import ConcToSignal
 
 
 roi = 'li'
-tissue_rel = RelaxivityLiver
-tissue_wex = WaterExchangeLiver
 
-configs = deepcopy(ConcToSignal._options | WaterExchangeLiver._options | RelaxivityLiver._options | ConcLiver._options)
-defaults = deepcopy(ConcToSignal._default_state | WaterExchangeLiver._default_state | RelaxivityLiver._default_state | ConcLiver._default_state)
+options = deepcopy(
+    ConcToSignal._options | 
+    WaterExchangeLiver._options |
+    RelaxivityLiver._options | 
+    ConcLiver._options)
+options['inflow'].discard('inlet')
+options.pop('tof_corr')
 
-configs['inflow'].discard('inlet')
-configs.pop('tof_corr')
-defaults.pop('tof_corr')
+default_state = deepcopy(
+    ConcToSignal._default_state |
+    WaterExchangeLiver._default_state | 
+    RelaxivityLiver._default_state | 
+    ConcLiver._default_state)
+default_state.pop('tof_corr')
 
 
 class Liver(Module):
     """Whole-body model for the aorta and liver signal."""
+    _options = options
+    _default_state = default_state
 
-    configs = configs
-    defaults = defaults
+    def _init(self):
+        self._conc = ConcLiver()
+        self._conc_to_signal = ConcToSignal()
+        self._tissue_rel = RelaxivityLiver()
+        self._tissue_wex = WaterExchangeLiver()
 
-    _all_inputs = {'tmax', 'BAT', 'duration', 'FA', 'PSw', 'Tf_h', 'NSR_li', 'ci_li', 'F_b_li', 'B1corr_li', 'field_strength', 'iStrig_li', 'iz', 'F_p_li', 'TE', 'TP', 'TE2', 'TE1', 'E_li', 'iScal_li', 'dt', 'me', 'v_li', 'TD', 'TA', 'Nph', 'kf_e2h', 'ki_e2h', 'k_e2h', 'T_h', 'Ei_li', 'Ef_li', 'R1_e', 'ffa', 'Nk0', 'v_e_li', 'tstart', 'S0_li', 'Nz', 'Scal_li', 'PA', 'agent', 'Ti_h', 'R1_h', 'TR', 'v_h'}
-    _all_outputs = {'R1i_li', 'tM_li', 'R2_li', 'ci_li', 'M_li', 'tR_li', 'C_li', 'S0_li', 'tS_li', 'R1_li', 'R2s_li', 'S_li', 'tC_li'}
+    def _set(self, state:dict=None):
+        self._conc.set(state)
+        self._conc_to_signal.set(state)
+        self._tissue_rel.set(state)
+        self._tissue_wex.set(state)
 
-    def _run(self, p: dict=None) -> dict:
-        p |= self._conc(p)
-        p |= self._tissue_rel(p) 
-        p |= self._tissue_wex(p)
+        self._conc.map(omap={'ci_li': 'ci_li_1i'})
 
-        p['tacq'] = p['dt'] * (p['ci_li_1i'].size - 1)
-        p |= self._conc_to_signal(p)
-
-        return p
-    
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-
-        omap = {'ci_li': 'ci_li_1i'}
-        self._conc = ConcLiver(omap=omap, **self.config)
-
-        iomap_roi = {k: Qty(k, roi=roi).key for k in tissue_rel.all_outputs() | tissue_wex.all_outputs() | {'v_e'}}
-        self._tissue_rel = RelaxivityLiver(iomap=iomap_roi, **self.config)
-        self._tissue_wex = WaterExchangeLiver(iomap=iomap_roi, **self.config)
+        iomap_roi = {k: Qty(k, roi=roi).key for k in self._tissue_rel._outputs() | self._tissue_wex._outputs() | {'v_e'}}
+        self._tissue_rel.map(imap=iomap_roi, omap=iomap_roi)
+        self._tissue_wex.map(imap=iomap_roi, omap=iomap_roi)
 
         iomap_roi |= {'ci': 'ci_li_1i'}
         iomap_roi |= {k: Qty(k, roi=roi).key for k in {'tC', 'C', 'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr', 'S', 'M', 'R1', 'R1i', 'R2', 'R2s', 'tR', 'tM', 'tS'}}
-        self._conc_to_signal = ConcToSignal(iomap=iomap_roi, **self.config)
-
-        self.map_io(imap, omap)
+        self._conc_to_signal.map(imap=iomap_roi, omap=iomap_roi)
 
     def _inputs(self) -> set:
         inputs = self._conc.inputs
@@ -167,16 +165,27 @@ class Liver(Module):
         inputs |= self._conc_to_signal.inputs
 
         inputs -= {'tacq'}
-        inputs -= self._conc.new_outputs()
-        inputs -= self._tissue_rel.new_outputs()
-        inputs -= self._tissue_wex.new_outputs()
-        # inputs -= self._conc_to_signal.new_outputs()
+        inputs -= (self._conc.outputs - self._conc.inputs)
+        inputs -= (self._tissue_rel.outputs - self._tissue_rel.inputs)
+        inputs -= (self._tissue_wex.outputs - self._tissue_wex.inputs)
         return inputs 
     
     def _outputs(self) -> set:
         outputs = self._conc.outputs
         outputs |= self._conc_to_signal.outputs 
         return outputs
+
+    def _run(self, p: dict=None) -> dict:
+        p |= self._conc.run(p)
+        p |= self._tissue_rel.run(p) 
+        p |= self._tissue_wex.run(p)
+        
+        p['tacq'] = p['dt'] * (p['ci_li_1i'].size - 1)
+        p |= self._conc_to_signal.run(p)
+        return p
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
 
     def _dummy_data(self, data:dict=None): 
         p = self._default_data()
@@ -195,4 +204,14 @@ class Liver(Module):
         ci = np.ones(nt)
         p[f'ci_li'] = ci if '1I' in self._state['kinetics'] else (ci, ci)
 
-        return self.input_data(p, data)
+        return p if data is None else p | data
+
+    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+        plt.plot(results['tS_li'], results['S_li'][0, 0, :], 'ro')
+
+        if fname: 
+            plt.savefig(fname)
+        if show: 
+            plt.show()
+        else: 
+            plt.close() 

@@ -103,7 +103,13 @@ def test_signal():
 
 def test_forward():
     for cls in [
-        #dc.AortaLiverSplit,
+        dc.CortMed, 
+        dc.TissueLS,
+        dc.TissueX,
+        dc.Kidney,
+        dc.Liver,
+        dc.AortaLiverSplitDrug,
+        dc.AortaLiverSplit,
         dc.AortaPortalLiver,
         dc.AortaLiver,
         dc.AortaKidneys,

@@ -204,7 +204,7 @@ import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data
-from dcmri.core.sequences import sequence_channels
+from dcmri.core.sequences import sequence_channels, get_sequence
 
 from dcmri.modules_tissues.modules_liver import WaterExchangeLiver, RelaxivityLiver
 from dcmri.modules_tissues.modules_artery import WaterExchangeArtery, RelaxivityArtery
@@ -215,13 +215,17 @@ from dcmri.modules_signal import ConcToRelax, RelaxToSignal
 
 rois, scans = ['ao', 'li'], [1, 2]
 
+conc_to_relax_options = {}
+for k, v in ConcToRelax._options.items():
+    conc_to_relax_options[k] = {x for x in v if x is not None}
+
 options = deepcopy(
     WaterExchangeArtery._options | 
     WaterExchangeLiver._options | 
     RelaxivityArtery._options | 
     RelaxivityLiver._options | 
     ConcAortaLiver._options |
-    ConcToRelax._options | 
+    conc_to_relax_options | 
     RelaxToSignal._options
 )
 default_state = deepcopy(
@@ -276,27 +280,38 @@ class AortaLiverSplit(Module):
         }
         self._conc.set(state)
         for roi in rois:
+            # Only t1_relaxation in current inflow models
+            props = get_sequence('tissue_params', state['sequence'])
+            if 'R1' not in props:
+                roi_state[roi] = roi_state[roi] | {'inflow': 'none'} 
+
+            # Set roi-based state
             self._tissue_rel[roi].set(roi_state[roi])
             self._tissue_wex[roi].set(roi_state[roi])
-            self._conc_to_relax[roi].set(roi_state[roi]) 
+            self._conc_to_relax[roi].set(roi_state[roi], sequence=state['sequence']) 
 
-            iomap_roi = {'F_b_ar': 'F_b_ao'}
-            iomap_roi |= {k: Qty(k, roi=roi).key for k in self._tissue_rel[roi]._outputs()}
-            iomap_roi |= {k: Qty(k, roi=roi).key for k in self._tissue_wex[roi]._outputs()}
-            iomap_roi |= {k: Qty(k, roi=roi).key for k in {'C', 'ci'} | self._conc_to_relax[roi]._outputs() - {'tR'}}
+            # Set roi-based maps
+            roi_keys = (
+                self._tissue_rel[roi]._outputs() | 
+                self._tissue_wex[roi]._outputs() | 
+                {'C', 'ci'} | 
+                self._conc_to_relax[roi]._outputs() - {'tR'})
+            roi_map = {k: Qty(k, roi=roi).key for k in roi_keys} | {'F_b_ar': 'F_b_ao'}
 
-            mapping = {'imap': iomap_roi, 'omap': iomap_roi, 'smap': smap[roi]}
+            mapping = {'imap':roi_map, 'omap': roi_map, 'smap': smap[roi]}
             self._tissue_rel[roi].map(**mapping)
             self._conc_to_relax[roi].map(**mapping)
             self._tissue_wex[roi].map(**mapping)
 
             for scan in scans:
+                # Set roi- and scan-based state
                 self._relax_to_signal[roi, scan].set(roi_state[roi]) 
 
-                iomap_roi |= {k: Qty(k, index=scan).key for k in self._relax_to_signal[roi, scan]._inputs() if Qty(k).group=='sequence'}
-                iomap_roi |= {k: Qty(k, index=scan, roi=roi).key for k in self._relax_to_signal[roi, scan]._outputs() | {'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr'}}
+                # Set roi- and scan-based maps
+                roi_map |= {k: Qty(k, index=scan).key for k in self._relax_to_signal[roi, scan]._inputs() if Qty(k).group=='sequence'}
+                roi_map |= {k: Qty(k, index=scan, roi=roi).key for k in self._relax_to_signal[roi, scan]._outputs() | {'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr'}}
 
-                mapping = {'imap': iomap_roi, 'omap': iomap_roi, 'smap': smap[roi]}
+                mapping = {'imap': roi_map, 'omap': roi_map, 'smap': smap[roi]}
                 self._relax_to_signal[roi, scan].map(**mapping)
 
     def _inputs(self) -> set:

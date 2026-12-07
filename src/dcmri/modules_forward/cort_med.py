@@ -121,99 +121,61 @@
 # | tR     | sec      | relaxation rate time points                                  | Electromagnetic | 0.0   |        |       |           |
 # +-----------------------------------------------------------------------------------------------------------------------------------------+
 from copy import deepcopy
+
 import numpy as np
+import matplotlib.pyplot as plt
 
-from dcmri.core.module import Module
+from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.sequences import sequence_channels
-
+from dcmri.core.module import Module
 from dcmri.modules_tissues.modules_generic import RelaxivityGeneric, WaterExchangeGeneric
-
 from dcmri.modules_kinetics_conc import ConcCortMed
 from dcmri.modules_signal import ConcToSignal
 
+rois = ['kc', 'km']
 
-configs = deepcopy(ConcToSignal._options | WaterExchangeGeneric._options | RelaxivityGeneric._options | ConcCortMed._options)
-defaults = deepcopy(ConcToSignal._default_state | WaterExchangeGeneric._default_state | RelaxivityGeneric._default_state | ConcCortMed._default_state)
+options = deepcopy(
+    ConcToSignal._options | 
+    WaterExchangeGeneric._options | 
+    RelaxivityGeneric._options | 
+    ConcCortMed._options)
+default_state = deepcopy(
+    ConcToSignal._default_state | 
+    WaterExchangeGeneric._default_state | 
+    RelaxivityGeneric._default_state | 
+    ConcCortMed._default_state)
 
 for k in ('tof_corr', 'inflow'):
-    configs.pop(k, None)
-    defaults.pop(k, None)
+    options.pop(k, None)
+    default_state.pop(k, None)
 
 
 class CortMed(Module):
     """Whole-body model for the aorta and liver signal."""
+    _options = options
+    _default_state = default_state
 
-    configs = configs
-    defaults = defaults
+    def _init(self):
+        self._conc = ConcCortMed()
+        self._tissue_rel = {roi: RelaxivityGeneric() for roi in rois}
+        self._tissue_wex = {roi: WaterExchangeGeneric() for roi in rois}
+        self._conc_to_signal = {roi: ConcToSignal() for roi in rois}
 
-    _all_inputs = {'field_strength', 'v_gc', 'TE2', 'NSR_kc', 'TE', 'T_lh', 'FA', 'R1_dt', 'H', 'Nk0', 'S0_km', 'R1_lh', 'B1corr_km', 'TA', 'PSw', 'Nz', 'R1_gc', 'PA', 'v_vb', 'TP', 'tstart', 'iStrig_km', 'R1_pt', 'Scal_kc', 'S0_kc', 'agent', 'T_pt', 'T_cd', 'R1_vb', 'E_ki', 'dt', 'ffc', 'iz', 'NSR_km', 'T_dt', 'TE1', 'TR', 'Scal_km', 'TD', 'iStrig_kc', 'me', 'T_ar', 'v_cd', 'T_pcv', 'iScal_km', 'v_lh', 'iScal_kc', 'T_gc', 'c_ar', 'v_dt', 'v_pt', 'R1_cd', 'B1corr_kc', 'F_p_ki', 'Nph'}
-    _all_outputs = {'tS_km', 'tM_km', 'C_kc', 'R2s_kc', 'C_km', 'ci_ki', 'R2_kc', 'R2_km', 'S0_km', 'R2s_km', 'tM_kc', 'M_km', 'R1_km', 'R1i_kc', 'S_kc', 'M_kc', 'tC', 'R1_kc', 'tR', 'S0_kc', 'tS_kc', 'S_km'}
-
-    def _run(self, p: dict=None) -> dict:
-
-        # Cortex and medulla concentration
-
-        p |= self._conc(p)
-
-        p['tacq'] = p['dt'] * (p['ci_ki'].size - 1)
-
-        # Cortex signal
-
-        roi = 'kc'
-
-        p['v_t'] = [p[f'v_{c}'] for c in ['gc', 'vb', 'pt', 'dt']]
-        p['R1_t'] = [p[f'R1_{c}'] for c in ['gc', 'vb', 'pt', 'dt']]
-
-        p |= self._tissue_rel[roi](p) 
-
-        p['F_b'] = p['F_p_ki'] / (1 - p['H'])
-
-        p |= self._tissue_wex[roi](p) 
-        p |= self._conc_to_signal[roi](p)
-
-        # Medulla signal
-
-        roi = 'km'
-
-        p['v_t'] = [p[f'v_{c}'] for c in ['vb', 'lh', 'cd']]
-        p['R1_t'] = [p[f'R1_{c}'] for c in ['vb', 'lh', 'cd']]
-
-        p |= self._tissue_rel[roi](p)
-
-        p['F_b'] = (p['F_p_ki'] / (1 - p['H'])) * (1 - p['ffc']) * (1 - p['E_ki']) 
-
-        p |= self._tissue_wex[roi](p) 
-
-        p['Mzi'] = p['M_kc'][0, 2, 0, :].reshape((1, -1)) # Cortex blood Mz is inlet for Medulla
-        p['tMi'] = p['tM_kc']
-
-        p |= self._conc_to_signal[roi](p)
-
-        return p
-
-    def __init__(self, imap:dict=None, omap:dict=None, iomap:dict=None, cmap:dict=None, **config):
-        self._set(config, cmap)
-
-        config = {
-            'kc': self.config | {'inflow': 'pool'}, 
-            'km': self.config | {'inflow': 'inlet'} # Medulla recieves inflow from the cortex outlet
+    def _set(self, state:dict=None):
+        self._conc.set(state)
+        state = {
+            'kc': state | {'inflow': 'pool'}, 
+            'km': state | {'inflow': 'inlet'} # Medulla recieves inflow from the cortex outlet
         }
-        self._conc = ConcCortMed(**self.config)
-        self._tissue_rel = {}
-        self._tissue_wex = {}
-        self._conc_to_signal = {}
-
         for roi in ['kc', 'km']:
-            self._tissue_rel[roi] = RelaxivityGeneric(**config[roi])
-            self._tissue_wex[roi] = WaterExchangeGeneric(**config[roi])
+            self._tissue_rel[roi].set(state[roi])
+            self._tissue_wex[roi].set(state[roi])
+            self._conc_to_signal[roi].set(state[roi])
 
-            imap = {k: f'{k}_{roi}' for k in {'C', 'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr'}}
+            imap = {k: Qty(k, roi=roi).key for k in {'C', 'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr'}}
             imap |= {'ci':'ci_ki'}
-            omap = {k: f"{k}_{roi}" for k in ConcToSignal.all_outputs() - {'tR'}}
-            self._conc_to_signal[roi] = ConcToSignal(imap=imap, omap=omap, **config[roi])
-
-        self.map_io(imap, omap, iomap)
-
+            omap = {k: Qty(k, roi=roi).key for k in self._conc_to_signal[roi]._outputs() - {'tR'}}
+            self._conc_to_signal[roi].map(imap=imap, omap=omap)
 
     def _inputs(self) -> set:
         comps = ['gc', 'vb', 'pt', 'dt', 'lh', 'cd']
@@ -228,19 +190,61 @@ class CortMed(Module):
             inputs |= self._conc_to_signal[roi].inputs
 
         inputs -= {'tacq', 'v_t', 'R1_t', 'F_b', 'Mzi', 'tMi'} # remove derived
-        inputs -= self._conc.new_outputs()
+        inputs -= (self._conc.outputs - self._conc.inputs)
         for roi in ['kc', 'km']:
-            inputs -= self._tissue_rel[roi].new_outputs()
-            inputs -= self._tissue_wex[roi].new_outputs()
+            inputs -= (self._tissue_rel[roi].outputs - self._tissue_rel[roi].inputs)
+            inputs -= (self._tissue_wex[roi].outputs - self._tissue_wex[roi].inputs)
         return inputs 
-    
     
     def _outputs(self) -> set:
         outputs = self._conc.outputs
         for roi in ['kc', 'km']:
             outputs |= self._conc_to_signal[roi].outputs 
         return outputs
-    
+
+    def _run(self, p: dict=None) -> dict:
+
+        # Cortex and medulla concentration
+        
+        p |= self._conc.run(p)
+        p['tacq'] = p['dt'] * (p['ci_ki'].size - 1)
+
+        # Cortex signal
+
+        roi = 'kc'
+
+        p['v_t'] = [p[f'v_{c}'] for c in ['gc', 'vb', 'pt', 'dt']]
+        p['R1_t'] = [p[f'R1_{c}'] for c in ['gc', 'vb', 'pt', 'dt']]
+
+        p |= self._tissue_rel[roi].run(p) 
+
+        p['F_b'] = p['F_p_ki'] / (1 - p['H'])
+
+        p |= self._tissue_wex[roi].run(p) 
+        p |= self._conc_to_signal[roi].run(p)
+
+        # Medulla signal
+
+        roi = 'km'
+
+        p['v_t'] = [p[f'v_{c}'] for c in ['vb', 'lh', 'cd']]
+        p['R1_t'] = [p[f'R1_{c}'] for c in ['vb', 'lh', 'cd']]
+
+        p |= self._tissue_rel[roi].run(p)
+
+        p['F_b'] = (p['F_p_ki'] / (1 - p['H'])) * (1 - p['ffc']) * (1 - p['E_ki']) 
+
+        p |= self._tissue_wex[roi].run(p) 
+
+        p['Mzi'] = p['M_kc'][0, 2, 0, :].reshape((1, -1)) # Cortex blood Mz is inlet for Medulla
+        p['tMi'] = p['tM_kc']
+
+        p |= self._conc_to_signal[roi].run(p)
+
+        return p  
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data:dict=None): 
         n0, nt = 1, 180
@@ -258,4 +262,15 @@ class CortMed(Module):
                 f'Scal_{roi}': Scal, 
             }
         p['c_ar'] = np.ones(nt)
-        return self.input_data(p, data)
+        return p if data is None else p | data
+
+    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+        plt.plot(results['tS_kc'], results['S_kc'][0, 0, :], 'ro')
+        plt.plot(results['tS_km'], results['S_km'][0, 0, :], 'bo')
+
+        if fname is not None: 
+            plt.savefig(fname=fname)
+        if show: 
+            plt.show()
+        else: 
+            plt.close()

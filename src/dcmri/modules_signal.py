@@ -587,23 +587,7 @@ class ConcToSignal(Module):
         self._relax_to_signal = RelaxToSignal()
 
     def _set(self, state:dict=None):
-        # Avoid computing irrelevant weightings
-        props = get_sequence('tissue_params', state['sequence'])
-        if 'R1' not in props:
-            if state['t1_relaxation'] is not None:
-                state = state | {'t1_relaxation': None}
-        if 'R2' not in props:
-            if state['t2_relaxation'] is not None:
-                state = state | {'t2_relaxation': None}            
-        if 'R2s' not in props:
-            if state['t2s_relaxation'] is not None:
-                state = state | {'t2s_relaxation': None}
-
-        # Only t1_relaxation in current inflow models
-        if 'R1' not in props:
-            state = state | {'inflow': 'none'}
-
-        self._conc_to_relax.set(state)
+        self._conc_to_relax.set(state, sequence=state['sequence'])
         self._relax_to_signal.set(state)
         
     def _inputs(self) -> set:

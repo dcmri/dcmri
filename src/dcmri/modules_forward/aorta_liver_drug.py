@@ -234,61 +234,51 @@
 
 from copy import deepcopy
 from itertools import product
-import numpy as np
 
-from dcmri.core.quantity import Qty
-from dcmri.core.module import Module
-from dcmri.forward.aorta_liver import AortaLiver
+import numpy as np
+import matplotlib.pyplot as plt
+
+from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.sequences import sequence_channels
+from dcmri.core.module import Module
+from dcmri.modules_forward.aorta_liver import AortaLiver
 
 
 visits, rois = [1, 2], ['ao', 'li']
 
-configs = deepcopy(AortaLiver._options)
-defaults = deepcopy(AortaLiver._default_state)
+options = deepcopy(AortaLiver._options)
+options['inflow'].discard('inlet')
 
-configs['inflow'].discard('inlet')
+default_state = deepcopy(AortaLiver._default_state)
 
 
 class AortaLiverDrug(Module):
     """Whole-body model for the aorta and liver signal acquired over 2 separate acquisitions."""
+    _options = options
+    _default_state = default_state
 
-    configs = AortaLiver._options
-    defaults = AortaLiver._default_state
+    def _init(self):
+        self._aol = {visit: AortaLiver() for visit in visits}       
 
-    _all_inputs = {'vol_2_li', 'TD_1', 'SA_2', 'TR_1', 'NSR_1_li', 'FA_2', 'k_1_e2h', 'T_hl', 'field_strength', 'iStrig_2_li', 'Scal_1_ao', 'ffa', 'T_la', 'R1_e', 'Nz_2', 'PSw', 'TA_1', 'dose_1', 'dose_tolerance', 'TE1_1', 'dose_2', 'T_1_h', 'TE_2', 'dt', 'tstart_2', 'SA_1', 'Nk0_1', 'T_gu', 'T_lag', 'D_lag', 'tacq_1', 'R1_li', 'CO', 'Ti_2_h', 'TP_2', 'TE2_2', 'BAT_2', 'vol_2_ao', 'BAT_3', 'S0_1_ao', 'agent', 'Nph_1', 'BAT_4', 'R1_b', 'Tf_1_h', 'weight', 'kf_2_e2h', 'S0_1_li', 'B1corr_2_ao', 'Scal_1_li', 'NSR_2_li', 'rate_3', 'TE_1', 'iz_2', 'Ei_2_li', 'iz_1', 'vol_1_li', 'kf_1_e2h', 'Ei_1_li', 'iScal_1_li', 'E_or', 'rate_4', 'TR_2', 'me', 'NSR_1_ao', 'ki_1_e2h', 'E_1_li', 'B1corr_1_ao', 'v_h', 'tacq_2', 'H', 'TD_2', 'TE2_1', 'FA_1', 'PA_2', 'dose_4', 'rate_1', 'iScal_2_ao', 'PA_1', 'Ef_2_li', 'bdel', 'Nph_2', 'v_li', 'TA_2', 'TF', 'E_2_li', 'D_hl', 'T_2_h', 'ki_2_e2h', 'BAT_1', 'k_2_e2h', 'dose_3', 'S0_2_ao', 'iStrig_1_li', 'Ef_1_li', 'v_e_li', 'iScal_1_ao', 'B1corr_1_li', 'rate_2', 'S0_2_li', 'fCO_li', 'Scal_2_ao', 'NSR_2_ao', 'T_e_or', 'Nk0_2', 'E_ki', 'v_e', 'TE1_2', 'vol_1_ao', 'Nz_1', 'iScal_2_li', 'T_b_or', 'Tf_2_h', 'Scal_2_li', 'Ti_1_h', 'iStrig_2_ao', 'B1corr_2_li', 'TP_1', 'R1_h', 'tstart_1', 'iStrig_1_ao'}
-    _all_outputs = {'R1_2_ao', 'ci_1_ao', 'R2_2_li', 'J_2_ao', 'R1_1_li', 'R2_1_li', 'J_1_pv', 'tR_1', 'S_2_ao', 'S_2_li', 'R1_1_ao', 'tS_2_li', 'R1i_2_li', 'R2s_2_li', 'J_1_or', 'tS_1_li', 'tS_1_ao', 'ci_2_ao', 'J_1_li', 'tR_2', 'R1i_1_ao', 'J_1_vc', 'C_2_li', 'tS_2_ao', 'R2s_1_li', 'J_2_pv', 'M_2_ao', 'C_2_ao', 'R1i_1_li', 'M_1_ao', 'R2s_1_ao', 'R2_2_ao', 'M_2_li', 'S_1_ao', 'J_2_or', 'tC_2', 'R1_2_li', 'tM_2_li', 'S0_2_ao', 'tM_1_ao', 'ci_1_li', 'R2s_2_ao', 'R1i_2_ao', 'tM_1_li', 'S_1_li', 'S0_1_ao', 'J_1_lag', 'C_1_li', 'S0_2_li', 'J_1_la', 'C_1_ao', 'tM_2_ao', 'J_2_la', 'J_2_li', 'M_1_li', 'tC_1', 'ci_2_li', 'S0_1_li', 'J_2_vc', 'R2_1_ao', 'J_1_ao', 'J_2_lag'}
-
-    def _run(self, p: dict=None) -> dict:
-
+    def _set(self, state:dict=None):
         for visit in visits:
-            p |= self._aol[visit](p)
+            self._aol[visit].set(state)
 
-        return p
-    
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
+            roi_inputs = {'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr', 'vol'}
+            visit_inputs = {Qty(k, roi=roi).key for k, roi in product(roi_inputs, rois)}
+            visit_inputs |= {k for k in self._aol[visit]._inputs() if Qty(k).group=='sequence' and k != 'field_strength'}
+            visit_inputs |= {'BAT', 'dose', 'rate'} 
+            visit_inputs |= {'E_li', 'Ef_li', 'Ei_li', 'T_h', 'Tf_h', 'Ti_h', 'k_e2h', 'kf_e2h', 'ki_e2h'}
 
-        visit_inputs = {'BAT', 'dose', 'rate'} 
-        visit_inputs |= {k for k in AortaLiver.all_inputs() if Qty(k).group=='sequence' and k != 'field_strength'}
-        visit_inputs |= {'E_li', 'Ef_li', 'Ei_li', 'T_h', 'Tf_h', 'Ti_h', 'k_e2h', 'kf_e2h', 'ki_e2h'}
-
-        vars = {'NSR', 'S0', 'Scal', 'iScal', 'iStrig', 'B1corr', 'vol'}
-        visit_inputs |= {Qty(k, roi=roi).key for k, roi in product(vars, rois)}
-
-        visit_inputs_indexed = {'BAT_1', 'BAT_2', 'dose_1', 'dose_2', 'rate_1', 'rate_2'}
-        visit_outputs = AortaLiver.all_outputs()
-
-        self._aol = {}
-        for visit in visits:
             imap_visit = {k: Qty(k, index=visit).key for k in visit_inputs}
-            omap_visit = {k: Qty(k, index=visit).key for k in visit_outputs}
+            omap_visit = {k: Qty(k, index=visit).key for k in self._aol[visit]._outputs()}
             if visit==2: 
-                imap_visit |= {k: Qty(k).increment(2).key for k in visit_inputs_indexed} # indexed variables are incremented with 2 at the second visit
+                # indexed variables are incremented with 2 at the second visit
+                visit_inputs_indexed = {'BAT_1', 'BAT_2', 'dose_1', 'dose_2', 'rate_1', 'rate_2'}
+                imap_visit |= {k: Qty(k).increment(2).key for k in visit_inputs_indexed} 
             
-            self._aol[visit] = AortaLiver(imap=imap_visit, omap=omap_visit, **self.config)
+            self._aol[visit].map(imap=imap_visit, omap=omap_visit)
 
-        self.map_io(imap, omap)
 
     def _inputs(self) -> set:
         inputs = set()
@@ -302,6 +292,14 @@ class AortaLiverDrug(Module):
             outputs |= self._aol[visit].outputs
         return outputs
 
+    def _run(self, p: dict=None) -> dict:
+        for visit in visits:
+            p |= self._aol[visit].run(p)
+        return p
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
+    
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
 
@@ -321,4 +319,15 @@ class AortaLiverDrug(Module):
                 }
 
         # data['E_2_li'] /= 10 # create some effect
-        return self.input_data(p, data)
+        return p if data is None else p | data
+
+    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+        plt.plot(results['tS_1_li'], results['S_1_li'][0, 0, :], 'ro')
+        plt.plot(results['tS_2_li'], results['S_2_li'][0, 0, :], 'bx')
+
+        if fname: 
+            plt.savefig(fname)
+        if show: 
+            plt.show()
+        else: 
+            plt.close() 

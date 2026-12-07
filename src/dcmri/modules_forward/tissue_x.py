@@ -1,5 +1,5 @@
 # +--------------------------------------------------------------------------------------------------+
-# |                              TissueX - all configs (n = 11)                               |
+# |                              TissueX - all options (n = 11)                               |
 # +----------------+--------------------------------------------------------------------+------------+
 # | Key            | Values                                                             | Default    |
 # +----------------+--------------------------------------------------------------------+------------+
@@ -101,54 +101,53 @@
 # +-----------------------------------------------------------------------------------------------------+
 
 from copy import deepcopy
+
 import numpy as np
 import matplotlib.pyplot as plt
 
+from dcmri.core.quantity import quantity_data
+from dcmri.core.sequences import sequence_channels
 from dcmri.core.module import Module
 from dcmri.modules_kinetics_conc import ConcTissueX
 from dcmri.modules_tissues.modules_tissue_x import KineticsTissueX, RelaxivityTissueX, WaterExchangeTissueX
 from dcmri.modules_signal import ConcToSignal
-from dcmri.core.sequences import sequence_channels
 
-tissue_rel = RelaxivityTissueX
-tissue_wex = WaterExchangeTissueX
 
-configs = deepcopy(ConcToSignal._options | tissue_wex._options | tissue_rel._options | ConcTissueX._options)
-defaults = deepcopy(ConcToSignal._default_state | tissue_wex._default_state | tissue_rel._default_state | ConcTissueX._default_state)
+options = deepcopy(
+    ConcToSignal._options | 
+    WaterExchangeTissueX._options | 
+    RelaxivityTissueX._options | 
+    ConcTissueX._options)
+options['inflow'].discard('inlet')
+options.pop('tof_corr')
 
-configs['inflow'].discard('inlet')
-configs.pop('tof_corr')
-defaults.pop('tof_corr')
+default_state = deepcopy(
+    ConcToSignal._default_state | 
+    WaterExchangeTissueX._default_state | 
+    RelaxivityTissueX._default_state | 
+    ConcTissueX._default_state)
+default_state.pop('tof_corr')
+
 
 class TissueX(Module):
     """Whole-body model for the aorta and liver signal."""
 
-    configs = configs
-    defaults = defaults
+    _options = options
+    _default_state = default_state
 
-    _all_inputs = {'dt', 'v_bi', 'PSc', 'TA', 'iStrig', 'R1_b', 'B1corr', 'v_b', 'TE2', 'T_ar', 'TP', 'v_c', 'PA', 'TD', 'agent', 'me', 'Nph', 'FA', 'F_b', 'v_e', 'R1_ic', 'c_ar', 'TE', 'Nk0', 'R1_i', 'field_strength', 'Nz', 'R1_bi', 'tstart', 'iScal', 'TE1', 'P', 'v_ic', 'TR', 'v_ti', 'PS', 'NSR', 'R1_ti', 'Ktrans', 'Scal', 'iz', 'PSe', 'v_i', 'H', 'R1_c', 'S0'}
-    _all_outputs = {'tR', 'tC', 'M', 'ci', 'R1i', 'tM', 'R2', 'C', 'S', 'R2s', 'tS', 'R1', 'S0'}
+    def _init(self):
+        self._pars = KineticsTissueX()
+        self._tissue_rel = RelaxivityTissueX()
+        self._tissue_wex = WaterExchangeTissueX()
+        self._conc = ConcTissueX()
+        self._conc_to_signal = ConcToSignal()
 
-    def _call(self, p):
-        p |= self._pars(p)
-        p |= self._conc(p)
-        p |= self._tissue_rel(p) 
-        p |= self._tissue_wex(p) 
-
-        p['tacq'] = p['dt'] * (p['ci'].size - 1)
-        p |= self._conc_to_signal(p)
-        return p
-
-    def __init__(self, imap:dict=None, omap:dict=None, iomap: dict=None, cmap: dict=None, **config):
-        self._set(config, cmap)
-
-        self._pars = KineticsTissueX(**self.config)
-        self._conc = ConcTissueX(**self.config)
-        self._tissue_rel = RelaxivityTissueX(**self.config)
-        self._tissue_wex = WaterExchangeTissueX(**self.config)
-        self._conc_to_signal = ConcToSignal(**self.config)
-
-        self.map_io(imap, omap, iomap)
+    def _set(self, state:dict=None):
+        self._pars.set(state)
+        self._tissue_rel.set(state)
+        self._tissue_wex.set(state)
+        self._conc.set(state)
+        self._conc_to_signal.set(state)
 
     def _inputs(self) -> set:
         inputs = self._pars.inputs
@@ -159,16 +158,28 @@ class TissueX(Module):
 
         inputs -= {'tacq'}
         inputs -= self._pars.outputs
-        inputs -= self._conc.new_outputs()
-        inputs -= self._tissue_rel.new_outputs()
-        inputs -= self._tissue_wex.new_outputs()
-
+        inputs -= (self._conc.outputs - self._conc.inputs)
+        inputs -= (self._tissue_rel.outputs - self._tissue_rel.inputs)
+        inputs -= (self._tissue_wex.outputs - self._tissue_wex.inputs)
         return inputs 
     
     def _outputs(self) -> set:
         outputs = self._conc.outputs
         outputs |= self._conc_to_signal.outputs 
         return outputs
+
+    def _run(self, p: dict=None):
+        p |= self._pars.run(p)
+        p |= self._conc.run(p)
+        p |= self._tissue_rel.run(p) 
+        p |= self._tissue_wex.run(p) 
+
+        p['tacq'] = p['dt'] * (p['ci'].size - 1)
+        p |= self._conc_to_signal.run(p)
+        return p
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data:dict=None): 
         p = self._default_data()
@@ -187,43 +198,41 @@ class TissueX(Module):
         ci = np.ones(nt)
         p['c_ar'] = ci
 
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
-    def plot(self, p: dict, xlim:list=None, fname:str=None, show=True):
-        pred = self._call(p)
-        
+    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
         if xlim is None:
-            xlim = [pred['tR'][0], pred['tR'][-1]]
+            xlim = [results['tR'][0], results['tR'][-1]]
         xlim = np.array(xlim) / 60
 
         fig, ax = plt.subplots(1, 3, figsize=(12, 4))
         fig.subplots_adjust(hspace=0.3, wspace=0.3)
 
         ax[0].set_title('MRI signal')
-        for i in range(pred['S'].shape[0]):
-            for j in range(pred['S'].shape[1]):
-                ax[0].plot(pred['tS'] / 60, pred['S'][i, j, :], linestyle='-', linewidth=3.0, color='darkblue', label='Prediction')
+        for i in range(results['S'].shape[0]):
+            for j in range(results['S'].shape[1]):
+                ax[0].plot(results['tS'] / 60, results['S'][i, j, :], linestyle='-', linewidth=3.0, color='darkblue', label='Prediction')
         ax[0].set(xlabel='Time (min)', ylabel='Signal (a.u.)', xlim=xlim)
         ax[0].legend()
 
         relax_comp = plot_labels(self._state['kinetics'], self._state['water_exchange'])
     
         ax[1].set_title('Tissue concentration')
-        ax[1].plot(pred['tC'] / 60, 1000 * p['c_ar'], '-', linewidth=3, color='darkred', label='Arterial blood')
-        if pred['C'].shape[0] == 2:
-            ax[1].plot(pred['tC'] / 60, 1000 * pred['C'][0,:], linestyle='-', linewidth=3.0, color='darkred', label='Tissue blood')
-            ax[1].plot(pred['tC'] / 60, 1000 * pred['C'][1,:], linestyle='-', linewidth=3.0, color='darkcyan', label='Interstitium')
+        ax[1].plot(results['tC'] / 60, 1000 * results['ci'], '-', linewidth=3, color='darkred', label='Arterial blood')
+        if results['C'].shape[0] == 2:
+            ax[1].plot(results['tC'] / 60, 1000 * results['C'][0,:], linestyle='-', linewidth=3.0, color='darkred', label='Tissue blood')
+            ax[1].plot(results['tC'] / 60, 1000 * results['C'][1,:], linestyle='-', linewidth=3.0, color='darkcyan', label='Interstitium')
         else:
-            ax[1].plot(pred['tC'] / 60, 1000 * pred['C'][0,:], linestyle='-', linewidth=3.0, color='darkblue', label='Tissue') 
+            ax[1].plot(results['tC'] / 60, 1000 * results['C'][0,:], linestyle='-', linewidth=3.0, color='darkblue', label='Tissue') 
         ax[1].set(xlabel='Time (min)', ylabel='Concentration (mM)', xlim=xlim)
         ax[1].legend()
 
 
         ax[2].set_title('Magnetization')
-        M = np.linalg.norm(pred['M'], axis=1)
+        M = np.linalg.norm(results['M'], axis=1)
         for ch in range(M.shape[0]):
             for i in range(M.shape[1]):
-                ax[2].plot(pred['tM'] / 60, M[ch, i, :], linestyle='-', linewidth=3.0, color=COLOR[relax_comp[i]], label=relax_comp[i])
+                ax[2].plot(results['tM'] / 60, M[ch, i, :], linestyle='-', linewidth=3.0, color=COLOR[relax_comp[i]], label=relax_comp[i])
         ax[2].set(xlabel='Time (min)', ylabel='Magnetization (A/cm)', xlim=xlim)
         ax[2].legend()
 

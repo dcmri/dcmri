@@ -8,12 +8,13 @@ def _test_instance(cls: type[dc.Module], state: dict):
     except dc.InvalidState as e:
         print(e)
         return
-    dc.print_quantities(model.inputs)
-    dc.print_quantities(model.outputs)
+    print(model.inputs)
+    print(model.outputs)
 
     data = model.dummy_data() 
     results = model.run(data)
     model.plot(results)
+    
 
 def test_flux_aorta_instance():
     state = {'organs': 'comp', 'heartlung': 'chain', 'renal_arteries': 'pass', 'kidneys': 'pass', 'liver': 'pass', 'lagut': 'plucom', 'veins': 'comp', 'bolus': 'dual', 'bolus_dispersion': 'comp'}
@@ -36,12 +37,46 @@ def test_aorta_portal_liver_instance():
     _test_instance(dc.AortaPortalLiver, state)
 
 def test_aorta_liver_split_instance():
-    state = {'sequence': '2D-SPGR-SS', 'tof_corr': False, 'inflow': 'pool', 'magnitude': False, 'trigger': False, 'calibrate': False, 'water_exchange': 'R', 'baseline': 'measured', 'bolus': 'double', 'heartlung': 'pfcomp', 'organs': '2cxm', 'lagut': 'plucom', 'liver': '1I-IC-HF', 'non_stationary': 'UE', 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': None, 't2_relaxation_li': None, 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': None}
+    state = {'sequence': '2D-SPGR-SS', 'tof_corr': False, 'inflow': 'pool', 'magnitude': False, 'trigger': False, 'calibrate': False, 'water_exchange': 'R', 'baseline': 'measured', 'bolus': 'double', 'heartlung': 'pfcomp', 'organs': '2cxm', 'lagut': 'plucom', 'liver': '1I-IC-HF', 'non_stationary': 'UE', 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin'}
     _test_instance(dc.AortaLiverSplit, state)
 
+def test_aorta_liver_drug_instance():
+    state = {'inflow': 'none', 'sequence': '3D-SPGR-SS', 'tof_corr': False, 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'single', 'heartlung': 'pfcomp', 'organs': 'comp', 'lagut': 'comp', 'liver': '1I-IC','non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin'}
+    _test_instance(dc.AortaLiverDrug, state)
+
+def test_aorta_liver_split_drug_instance():
+    state = {'sequence': '3D-SPGR-SS', 'tof_corr': False, 'inflow': 'none', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'single', 'heartlung': 'pfcomp', 'organs': 'comp', 'lagut': 'comp', 'liver': '1I-EC', 'non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin'}
+    _test_instance(dc.AortaLiverSplitDrug, state)
+
+def test_liver_instance():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'pool', 'sequence': 'ZTE-3D-SPGR-SS', 'magnitude': False, 'trigger': True, 'calibrate': False, 'water_exchange': 'N', 'baseline': 'measured', 'kinetics': '1I-IC', 'non_stationary': None}
+    _test_instance(dc.Liver, state)
+
+def test_kidney_instance():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': 'ZTE-3D-IR-SPGR-SS', 'magnitude': False, 'trigger': False, 'calibrate': False, 'compartments': ('bc', 'u'), 'baseline': 'literature', 'kinetics': '2PF'}
+    _test_instance(dc.Kidney, state)
+
+def test_tissue_x_instance():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'FF', 'kinetics': '2CX', 'baseline': 'literature'}
+    _test_instance(dc.TissueX, state)
+
+def test_tissue_ls_instance():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'baseline': 'literature'}
+    _test_instance(dc.TissueLS, state)
+
+def test_tissue_cortmed_instance():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'kinetics': '7C'}
+    _test_instance(dc.CortMed, state)
 
 if __name__ == '__main__':
-    test_aorta_liver_split_instance()
+    test_tissue_cortmed_instance()
+    # test_tissue_ls_instance()
+    # test_tissue_x_instance()
+    # test_kidney_instance()
+    # test_liver_instance()
+    # test_aorta_liver_split_drug_instance()
+    # test_aorta_liver_drug_instance()
+    # test_aorta_liver_split_instance()
     # test_flux_aorta_instance()
     # test_aorta_portal_liver_instance()
     # test_aorta_liver_instance()
