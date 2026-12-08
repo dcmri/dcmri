@@ -1,7 +1,7 @@
 import copy
 import numpy as np
 
-from dcmri.functions_kinetics import functions_blocks
+from dcmri.functions_kinetics import blocks
 
 
 FLUX_PARAMETERS = {
@@ -153,7 +153,7 @@ def conc_tissue_u(ca, t=None, dt=1.0, F_b=None):
     array([[0.   , 0.075, 0.325, 0.775, 1.525]])
     """
     ca = np.array(ca)
-    C = functions_blocks.conc_trap(F_b * ca, t=t, dt=dt)
+    C = blocks.conc_trap(F_b * ca, t=t, dt=dt)
     return C.reshape(1, -1)
     
 def conc_tissue_fx(ca, t=None, dt=1.0, H=None, v_e=None, F_b=None):
@@ -200,7 +200,7 @@ def conc_tissue_fx(ca, t=None, dt=1.0, H=None, v_e=None, F_b=None):
         ce = ca*0
     else:
         Fp = (1-H)*F_b
-        ce = functions_blocks.flux_comp(ca/(1-H), t=t, dt=dt, T=v_e/Fp)
+        ce = blocks.flux_comp(ca/(1-H), t=t, dt=dt, T=v_e/Fp)
     return v_e*ce.reshape(1, -1)
 
 def conc_tissue_nx(ca, t=None, dt=1.0, v_b=None, F_b=None):
@@ -244,7 +244,7 @@ def conc_tissue_nx(ca, t=None, dt=1.0, v_b=None, F_b=None):
     if F_b == 0:
         Cb = ca*0
     else:
-        Cb = functions_blocks.conc_comp(F_b*ca, t=t, dt=dt, T=v_b/F_b)
+        Cb = blocks.conc_comp(F_b*ca, t=t, dt=dt, T=v_b/F_b)
     return Cb.reshape(1, -1)
 
 def conc_tissue_nxp(ca, t=None, dt=1.0, v_b=None, F_b=None):
@@ -288,7 +288,7 @@ def conc_tissue_nxp(ca, t=None, dt=1.0, v_b=None, F_b=None):
     if F_b == 0:
         Cb = ca*0
     else:
-        Cb = functions_blocks.conc_plug(F_b*ca, t=t, dt=dt, T=v_b/F_b)
+        Cb = blocks.conc_plug(F_b*ca, t=t, dt=dt, T=v_b/F_b)
     return Cb.reshape(1, -1)
 
 def conc_tissue_wv(ca, t=None, dt=1.0, H=None, v_i=None, Ktrans=None):
@@ -334,7 +334,7 @@ def conc_tissue_wv(ca, t=None, dt=1.0, H=None, v_i=None, Ktrans=None):
     if Ktrans == 0:
         ci = ca*0
     else:
-        ci = functions_blocks.flux_comp(ca/(1-H), t=t, dt=dt, T=v_i/Ktrans)
+        ci = blocks.flux_comp(ca/(1-H), t=t, dt=dt, T=v_i/Ktrans)
     return v_i * ci.reshape(1, -1)
 
 def conc_tissue_hfu(ca, t=None, dt=1.0, H=None, v_b=None, PS=None):
@@ -380,7 +380,7 @@ def conc_tissue_hfu(ca, t=None, dt=1.0, H=None, v_b=None, PS=None):
     ca = np.array(ca)
     v_p = v_b*(1-H)
     cp = ca/(1-H)
-    Ci = functions_blocks.conc_trap(PS*cp, t=t, dt=dt)
+    Ci = blocks.conc_trap(PS*cp, t=t, dt=dt)
     return np.stack((v_p*cp, Ci)) 
 
 def conc_tissue_hf(ca, t=None, dt=1.0, H=None, v_i=None, v_b=None, PS=None):
@@ -432,7 +432,7 @@ def conc_tissue_hf(ca, t=None, dt=1.0, H=None, v_i=None, v_b=None, PS=None):
     if PS == 0:
         Ci = 0*ca
     else:
-        Ci = functions_blocks.conc_comp(PS*ca, t=t, dt=dt, T=v_i/PS)
+        Ci = blocks.conc_comp(PS*ca, t=t, dt=dt, T=v_i/PS)
     return np.stack((Cp, Ci))
 
 def conc_tissue_2cu(ca, t=None, dt=1.0, H=None, v_b=None, F_b=None, PS=None):
@@ -486,12 +486,12 @@ def conc_tissue_2cu(ca, t=None, dt=1.0, H=None, v_b=None, F_b=None, PS=None):
     if Fp+PS == 0:
         return np.zeros((2, len(ca)))
     Tp = v_p/(Fp+PS)
-    Cp = functions_blocks.conc_comp(Fp*ca, t=t, dt=dt, T=Tp)
+    Cp = blocks.conc_comp(Fp*ca, t=t, dt=dt, T=Tp)
     if v_p == 0:
         Ktrans = PS*Fp/(PS+Fp)
-        Ci = functions_blocks.conc_trap(Ktrans*ca, t=t, dt=dt)
+        Ci = blocks.conc_trap(Ktrans*ca, t=t, dt=dt)
     else:
-        Ci = functions_blocks.conc_trap(PS*Cp/v_p, t=t, dt=dt)
+        Ci = blocks.conc_trap(PS*Cp/v_p, t=t, dt=dt)
     return np.stack((Cp, Ci))
 
 def conc_tissue_2cx(ca, t=None, dt=1.0, H=None, v_i=None, v_b=None, F_b=None, PS=None):
@@ -556,12 +556,12 @@ def conc_tissue_2cx(ca, t=None, dt=1.0, H=None, v_i=None, v_b=None, F_b=None, PS
     E = PS/(Fp+PS)
 
     if PS == 0:
-        Cp = functions_blocks.conc_comp(Fp*ca, t=t, dt=dt, T=Tp)
+        Cp = blocks.conc_comp(Fp*ca, t=t, dt=dt, T=Tp)
         Ci = np.zeros(len(ca))
         return np.stack((Cp, Ci))
 
     Ti = v_i/PS
-    C = functions_blocks.conc_2cxm(J, t=t, dt=dt, T=[Tp, Ti], E=E)
+    C = blocks.conc_2cxm(J, t=t, dt=dt, T=[Tp, Ti], E=E)
     return C
     
 
@@ -604,7 +604,7 @@ def flux_tissue_u(ca, t=None, dt=1.0, F_b=None):
     array([0., 0., 0., 0., 0.])
     """
     ca = np.array(ca)
-    return functions_blocks.flux_trap(F_b*ca)
+    return blocks.flux_trap(F_b*ca)
 
 def flux_tissue_fx(ca, t=None, dt=1.0, H=None, v_e=None, F_b=None):
     """
@@ -649,7 +649,7 @@ def flux_tissue_fx(ca, t=None, dt=1.0, H=None, v_e=None, F_b=None):
     if F_b == 0:
         return np.zeros(len(ca))
     Fp = F_b*(1-H)
-    return functions_blocks.flux_comp(F_b*ca, t=t, dt=dt, T=v_e/Fp)
+    return blocks.flux_comp(F_b*ca, t=t, dt=dt, T=v_e/Fp)
 
 def flux_tissue_nx(ca, t=None, dt=1.0, v_b=None, F_b=None):
     """
@@ -691,7 +691,7 @@ def flux_tissue_nx(ca, t=None, dt=1.0, v_b=None, F_b=None):
     ca = np.array(ca)
     if F_b == 0:
         return np.zeros(len(ca))
-    return functions_blocks.flux_comp(F_b*ca, t=t, dt=dt, T=v_b/F_b)
+    return blocks.flux_comp(F_b*ca, t=t, dt=dt, T=v_b/F_b)
 
 def flux_tissue_nxp(ca, t=None, dt=1.0, v_b=None, F_b=None):
     """
@@ -733,7 +733,7 @@ def flux_tissue_nxp(ca, t=None, dt=1.0, v_b=None, F_b=None):
     ca = np.array(ca)
     if F_b == 0:
         return np.zeros(len(ca))
-    return functions_blocks.flux_plug(F_b*ca, t=t, dt=dt, T=v_b/F_b)
+    return blocks.flux_plug(F_b*ca, t=t, dt=dt, T=v_b/F_b)
 
 def flux_tissue_wv(ca, t=None, dt=1.0, H=None, v_i=None, Ktrans=None):
     """
@@ -784,7 +784,7 @@ def flux_tissue_wv(ca, t=None, dt=1.0, H=None, v_i=None, Ktrans=None):
     J[0, 0, :] = np.nan # TODO: double-check this
     J[1, 0, :] = Ktrans * ca
     if Ktrans != 0:
-        J[0, 1, :] = functions_blocks.flux_comp(Ktrans*ca, t=t, dt=dt, T=v_i/Ktrans)
+        J[0, 1, :] = blocks.flux_comp(Ktrans*ca, t=t, dt=dt, T=v_i/Ktrans)
     return J
 
 def flux_tissue_hfu(ca, t=None, dt=1.0, H=None, PS=None):
@@ -885,7 +885,7 @@ def flux_tissue_hf(ca, t=None, dt=1.0, H=None, v_i=None, PS=None):
     if PS == 0:
         J[0, 1, :] = 0*ca
     else:
-        J[0, 1, :] = functions_blocks.flux_comp(PS*ca, t=t, dt=dt, T=v_i/PS)
+        J[0, 1, :] = blocks.flux_comp(PS*ca, t=t, dt=dt, T=v_i/PS)
     return J
 
 def flux_tissue_2cu(ca, t=None, dt=1.0, H=None, v_b=None, F_b=None, PS=None):
@@ -1028,7 +1028,7 @@ def flux_tissue_2cx(ca, t=None, dt=1.0, H=None, v_b=None, v_i=None, F_b=None, PS
         [1-E, 1],
         [E,   0],
     ]
-    return functions_blocks._J_ncomp(C, T, E)
+    return blocks._J_ncomp(C, T, E)
 
 
 # def flux_tissue_2cf(ca, t=None, dt=1.0, v_p=None, Fp=None, PS=None, Te=None):

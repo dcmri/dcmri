@@ -1,6 +1,6 @@
 import numpy as np
 
-from dcmri.functions_kinetics.functions_kidney import dpars_kidney
+from dcmri.functions_kinetics.kidney import dpars_kidney
 import dcmri as dc
 
 

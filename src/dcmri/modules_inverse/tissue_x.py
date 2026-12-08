@@ -100,7 +100,7 @@ from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.core.sequences import sequence_repetition_time
 from dcmri.core.module import Module
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.functions_tissue import dpars_tissue
+from dcmri.functions_kinetics.tissue import dpars_tissue
 from dcmri.modules_forward.tissue_x import TissueX as ForwardModel
 from dcmri.modules_signal_to_conc import SignalToConc
 

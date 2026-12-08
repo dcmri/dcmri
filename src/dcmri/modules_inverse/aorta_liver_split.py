@@ -137,7 +137,7 @@ from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
 from dcmri.modules_forward.aorta_liver_split import AortaLiverSplit as ForwardModel
-from dcmri.functions_kinetics.functions_liver import dpars_liver
+from dcmri.functions_kinetics.liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}

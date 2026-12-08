@@ -3,7 +3,7 @@ import numpy as np
 from dcmri.core.module import Module
 from dcmri.core.quantity import quantity_data
 from dcmri.functions_utils import const
-import dcmri.functions_kinetics.functions_tissue as pk_tissue
+import dcmri.functions_kinetics.tissue as pk_tissue
 
 
 def div(a, b):

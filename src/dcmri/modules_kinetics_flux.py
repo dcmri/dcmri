@@ -4,10 +4,10 @@ from scipy.integrate import trapezoid
 from dcmri.core.quantity import quantity_data
 from dcmri.core.module import Module, InvalidState
 from dcmri.functions_utils import const
-from dcmri.functions_kinetics.functions_input import ca_injection
-from dcmri.functions_kinetics.functions_blocks import flux_plug
-import dcmri.functions_kinetics.functions_blocks as blocks
-import dcmri.functions_kinetics.functions_tissue as pk_tissue
+from dcmri.functions_kinetics.input import ca_injection
+from dcmri.functions_kinetics.blocks import flux_plug
+import dcmri.functions_kinetics.blocks as blocks
+import dcmri.functions_kinetics.tissue as pk_tissue
 
 
 class Flux(Module):

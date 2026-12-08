@@ -127,7 +127,7 @@ from dcmri.core.module import Module
 from dcmri.core.quantity import quantity_data
 from dcmri.core.sequences import sequence_channels
 
-from dcmri.modules_tissues.modules_artery import WaterExchangeArtery, RelaxivityArtery
+from dcmri.modules_tissues.artery import WaterExchangeArtery, RelaxivityArtery
 
 from dcmri.modules_kinetics_conc import ConcAorta
 from dcmri.modules_signal import ConcToSignal

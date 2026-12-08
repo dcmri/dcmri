@@ -1,7 +1,7 @@
 import numpy as np
 import pydmr
 
-from dcmri.functions_utils.function_fetch import fetch
+from dcmri.functions_utils.fetch import fetch
 from dcmri.functions_utils.const import T1 as T1_lit
 from dcmri.functions_utils.const import r1 as r1_lit
 

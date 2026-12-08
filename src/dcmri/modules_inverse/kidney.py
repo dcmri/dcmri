@@ -95,7 +95,7 @@ from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.core.sequences import sequence_repetition_time
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.functions_kidney import dpars_kidney
+from dcmri.functions_kinetics.kidney import dpars_kidney
 from dcmri.modules_signal_to_conc import SignalToConc
 from dcmri.modules_forward.kidney import Kidney as ForwardModel
 

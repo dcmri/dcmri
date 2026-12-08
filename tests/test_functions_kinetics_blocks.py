@@ -3,7 +3,7 @@ from scipy.integrate import trapezoid
 import matplotlib.pyplot as plt
 
 import dcmri as dc
-import dcmri.functions_kinetics.functions_blocks as functions_blocks
+import dcmri.functions_kinetics.blocks as blocks
 
 def test_flux_plucom():
     t = [0, 5, 15, 30, 60]
@@ -541,7 +541,7 @@ def test_flux_free():
 def test__K_ncomp():
     T1, T2 = 2, 7
     E11, E12, E21, E22 = 1, 3, 9, 2
-    K = functions_blocks._K_ncomp([T1,T2], [[E11,E12],[E21,E22]])
+    K = blocks._K_ncomp([T1,T2], [[E11,E12],[E21,E22]])
     K0 = [[(E11+E21)/T1, -E12/T2],[-E21/T1, (E12+E22)/T2]]
     assert np.array_equal(K, K0)
     assert np.array_equal(np.matmul(K, [1,0]), [(E11+E21)/T1,-E21/T1])
@@ -549,12 +549,12 @@ def test__K_ncomp():
     assert np.array_equal(np.matmul(K, [1,0]), K[:,0]) # col 0
     assert np.array_equal(np.matmul(K, [0,1]), K[:,1]) # col 1
     try:
-        functions_blocks._K_ncomp([T1,T2], [[E11,-1],[E21,E22]])
+        blocks._K_ncomp([T1,T2], [[E11,-1],[E21,E22]])
     except:
         assert True
     else:
         assert False
-    K = functions_blocks._K_ncomp([T1,T2], [[0,E12],[0,E22]])
+    K = blocks._K_ncomp([T1,T2], [[0,E12],[0,E22]])
     assert K[0,0] == 0
 
 def test__J_ncomp():
@@ -562,7 +562,7 @@ def test__J_ncomp():
     E = [[1,0],[0,1]]
     C = [[1],
          [3]]
-    J = functions_blocks._J_ncomp(np.array(C), T, E)
+    J = blocks._J_ncomp(np.array(C), T, E)
     assert J[0,0,:] == 1
     assert J[0,1,:] == 0
     assert J[1,0,:] == 0
@@ -579,7 +579,7 @@ def test_conc_ncomp_prop():
     C1 = dc.conc_comp(J[1,:], t, T=T[1])
     prec = [1e-1, 1e-2, 1e-3]
     for i, dt_prop in enumerate([None, 0.1, 0.01]):
-        C = functions_blocks._conc_ncomp_prop(J, T, E, t, dt_prop=dt_prop)
+        C = blocks._conc_ncomp_prop(J, T, E, t, dt_prop=dt_prop)
         assert np.linalg.norm(C[0,:]-C0)/np.linalg.norm(C0) < prec[i]
         assert np.linalg.norm(C[1,:]-C1)/np.linalg.norm(C1) < prec[i]
 
@@ -592,7 +592,7 @@ def test_conc_ncomp_diag():
     E = [[1,0],[0,1]]
     C0 = dc.conc_comp(J[0,:], t, T=T[0])
     C1 = dc.conc_comp(J[1,:], t, T=T[1])
-    C = functions_blocks._conc_ncomp_diag(J, T, E, t)
+    C = blocks._conc_ncomp_diag(J, T, E, t)
     assert np.linalg.norm(C[0,:]-C0)/np.linalg.norm(C0) < 1e-6
     assert np.linalg.norm(C[1,:]-C1)/np.linalg.norm(C1) < 1e-6
 
@@ -704,9 +704,9 @@ def test__K_2comp():
     T = [6,12]
     E = [[1,0.5],[0.5,1]]
     # Analytical
-    _, K, _ = functions_blocks._K_2comp(T,E)
+    _, K, _ = blocks._K_2comp(T,E)
     # Numerical
-    Knum = functions_blocks._K_ncomp(T, E)
+    Knum = blocks._K_ncomp(T, E)
     Knum, _ = np.linalg.eig(Knum)
     assert np.linalg.norm(K-Knum)/np.linalg.norm(Knum) < 1e-12
 
@@ -1227,8 +1227,8 @@ def test_conc():
     J = np.ones(len(t))
     T = [6,12]
     E = 0.1
-    functions_blocks.conc('2cxm', J, t=t, T=T, E=E)
-    functions_blocks.conc('pass', J, T=6)   
+    blocks.conc('2cxm', J, t=t, T=T, E=E)
+    blocks.conc('pass', J, T=6)   
 
 def test_flux():
     # We only need to check the exceptions 
@@ -1237,8 +1237,8 @@ def test_flux():
     J = np.ones(len(t))
     T = [6,12]
     E = 0.1
-    functions_blocks.flux('2cxm', J, t=t, T=T, E=E) 
-    functions_blocks.flux('pass', J) 
+    blocks.flux('2cxm', J, t=t, T=T, E=E) 
+    blocks.flux('pass', J) 
 
 
 

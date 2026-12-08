@@ -1,9 +1,9 @@
 import numpy as np
 
 from dcmri.functions_utils import const
-from dcmri.functions_kinetics.functions_input import ca_injection
-from dcmri.functions_kinetics.functions_aorta import flux_aorta
-from dcmri.functions_kinetics.functions_blocks import flux_2cxm
+from dcmri.functions_kinetics.input import ca_injection
+from dcmri.functions_kinetics.aorta import flux_aorta
+from dcmri.functions_kinetics.blocks import flux_2cxm
 
 def aif_parker(t, BAT: float = 0.0) -> np.ndarray:
     """Population AIF model as defined by `Parker et al (2006) <https://onlinelibrary.wiley.com/doi/full/10.1002/mrm.21066>`_

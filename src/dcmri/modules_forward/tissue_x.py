@@ -109,7 +109,7 @@ from dcmri.core.quantity import quantity_data
 from dcmri.core.sequences import sequence_channels
 from dcmri.core.module import Module
 from dcmri.modules_kinetics_conc import ConcTissueX
-from dcmri.modules_tissues.modules_tissue_x import KineticsTissueX, RelaxivityTissueX, WaterExchangeTissueX
+from dcmri.modules_tissues.tissue_x import KineticsTissueX, RelaxivityTissueX, WaterExchangeTissueX
 from dcmri.modules_signal import ConcToSignal
 
 

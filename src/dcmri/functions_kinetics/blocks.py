@@ -8,7 +8,7 @@ from scipy.stats import gamma
 
 
 from dcmri.functions_utils import convolution, misc
-from dcmri.functions_kinetics import functions_utils
+from dcmri.functions_kinetics import utils
 
 
 CONC_PARAMETERS = {
@@ -310,7 +310,7 @@ def res_pass(t, T=None):
     >>> dc.res_pass(t, 5)
     array([3.33333333, 0.        , 0.        , 0.        ])
     """
-    return T * functions_utils.ddelta(0, t)
+    return T * utils.ddelta(0, t)
 
 
 def prop_pass(t):
@@ -342,7 +342,7 @@ def prop_pass(t):
     >>> dc.prop_pass(t)
     array([0.66666667, 0.        , 0.        , 0.        ])
     """
-    return functions_utils.ddelta(0, t)
+    return utils.ddelta(0, t)
 
 
 def conc_pass(J=None, T=None):
@@ -493,7 +493,7 @@ def prop_comp(t, T=None):
     if T == np.inf:
         return prop_trap(t)
     if T == 0:
-        return functions_utils.ddelta(T, t)
+        return utils.ddelta(T, t)
     return np.exp(-np.array(t)/T)/T
 
 
@@ -789,7 +789,7 @@ def prop_plug(t, T=None):
     >>> dc.prop_plug(t, 5)
     array([0.        , 0.        , 0.33333333, 0.5       ])
     """
-    return functions_utils.ddelta(T, t)
+    return utils.ddelta(T, t)
 
 
 def res_plug(t, T=None):
@@ -1410,7 +1410,7 @@ def prop_step(t, T=None, D=None):
         return prop_trap(t)
     if D == 0:
         return prop_plug(t, T)
-    return functions_utils.dstep(T-D*T, T+D*T, t)
+    return utils.dstep(T-D*T, T+D*T, t)
 
 
 def res_step(t, T=None, D=None):
@@ -1755,7 +1755,7 @@ def prop_free(t, h=None, TT=None, TTmin=0, TTmax=None):
             msg = 'The array of transit time boundaries needs to have length N+1, '
             msg += '\n with N the size of the transit time distribution H.'
             raise ValueError(msg)
-    h = functions_utils.ddist(h, TT, t)
+    h = utils.ddist(h, TT, t)
     h_int = trapezoid(h, t)
     if h_int != 0:
         return h/h_int

@@ -2,14 +2,14 @@ import numpy as np
 
 from dcmri.core.module import Module, InvalidState
 from dcmri.core.quantity import quantity_data
-from dcmri.functions_kinetics.functions_blocks import flux_plug
-from dcmri.functions_dro.functions_aif import aif_tristan_rat
+from dcmri.functions_kinetics.blocks import flux_plug
+from dcmri.functions_dro.aif import aif_tristan_rat
 from dcmri.modules_kinetics_flux import FluxAorta
-import dcmri.functions_kinetics.functions_kidney as pk_kidney
-import dcmri.functions_kinetics.functions_tissue as pk_tissue
-import dcmri.functions_kinetics.functions_liver as pk_liver
-import dcmri.functions_kinetics.functions_blocks as blocks
-import dcmri.functions_kinetics.functions_tissue_ls as pk_ls
+import dcmri.functions_kinetics.kidney as pk_kidney
+import dcmri.functions_kinetics.tissue as pk_tissue
+import dcmri.functions_kinetics.liver as pk_liver
+import dcmri.functions_kinetics.blocks as blocks
+import dcmri.functions_kinetics.tissue_ls as pk_ls
 
     
 class Conc(Module):

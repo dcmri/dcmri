@@ -3,7 +3,7 @@ from typing import Optional
 
 import numpy as np
 
-import dcmri.functions_kinetics.functions_blocks as pk
+import dcmri.functions_kinetics.blocks as pk
 from dcmri.functions_utils.misc import tarray
 
 

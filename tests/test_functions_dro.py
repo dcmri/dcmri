@@ -44,12 +44,35 @@ def test_aif_tristan():
     ca = dc.aif_tristan(t)
     assert round(max(ca), 4) == 0.0079
 
+def test_shepp_logan():
+    n = 64
+    roi = dc.shepp_logan(n=n)
+    im = dc.shepp_logan('T1', 'T2', 'PD', 'Fb', 'vb', 'PS', 'vi', n=n)
 
+    vals = im['Fb'][roi['CSF left']==1]
+    assert 0 == np.amin(vals)
+    assert 0 == np.amax(vals)
+    vals = im['vb'][roi['CSF left']==1]
+    assert 0 == np.amin(vals)
+    assert 0 == np.amax(vals)
+    vals = im['PS'][roi['CSF left']==1]
+    assert 0 == np.amin(vals)
+    assert 0 == np.amax(vals)
+    vals = im['vi'][roi['CSF left']==1]
+    assert 0 == np.amin(vals)
+    assert 0 == np.amax(vals)
+
+    # Special case - 1 parameter - does not return dict
+    im = dc.shepp_logan('Fb', n=n)
+    vals = im[roi['CSF left']==1]
+    assert 0 == np.amin(vals)
+    assert 0 == np.amax(vals)
 
 if __name__ == "__main__":
 
     test_aif_parker()
     test_aif_tristan_rat()
     test_aif_tristan()
+    test_shepp_logan()
 
     print('All aif tests passed!!')

@@ -204,7 +204,7 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.functions_liver import dpars_liver
+from dcmri.functions_kinetics.liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
 from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug as ForwardModel
 

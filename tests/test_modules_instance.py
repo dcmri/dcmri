@@ -116,8 +116,13 @@ def test_inverse_tissue_ls():
     state = {'sequence': '3D-SPGR-SS', 'calibrate': True}
     _test_instance(dc.InverseTissueLS, state)
 
+def test_dro_parker():
+    state = {}
+    _test_instance(dc.Parker, state)
+
 if __name__ == '__main__':
-    test_inverse_tissue_ls()
+    test_dro_parker()
+    # test_inverse_tissue_ls()
     # test_inverse_tissue_x()
     # test_inverse_cortmed()
     # test_inverse_liver()

@@ -146,7 +146,7 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, print_quantities, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.functions_kidney import dpars_kidney
+from dcmri.functions_kinetics.kidney import dpars_kidney
 from dcmri.functions_inverse import estimate_bat
 from dcmri.modules_forward.aorta_kidneys import AortaKidneys as ForwardModel
 

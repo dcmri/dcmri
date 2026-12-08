@@ -21,12 +21,12 @@ from dcmri.functions_utils.convolution import (
    convmat,
    invconvmat,
 )
-from dcmri.functions_utils.function_fetch import (
+from dcmri.functions_utils.fetch import (
     fetch,
     clear_cache,
     download_all,
 )
-from dcmri.functions_utils.function_load import (
+from dcmri.functions_utils.load import (
     load_tristan_humans,
     load_tristan_human_subjects,
     load_tristan_rats,
@@ -39,7 +39,7 @@ from dcmri.functions_utils.misc import (
     mle_rice,
     describe,
 )
-from .core.quantity import (
+from dcmri.core.quantity import (
     all_quantities,
     all_groups,
     all_tissues,
@@ -47,7 +47,7 @@ from .core.quantity import (
     print_quantities,
     quantity_data,
 )
-from .core.sequences import (
+from dcmri.core.sequences import (
     get_sequence,
     all_sequences,
     all_contrast_agents,
@@ -57,7 +57,7 @@ from .core.sequences import (
     sequence_repetition_time,
     sequence_acquisition_times,
 )
-from dcmri.functions_kinetics.functions_blocks import (
+from dcmri.functions_kinetics.blocks import (
     res_trap,
     res_pass,
     res_comp,
@@ -107,7 +107,7 @@ from dcmri.functions_kinetics.functions_blocks import (
     flux_mmcomp,
     flux_2cxm,
 )
-from dcmri.functions_kinetics.functions_tissue import (
+from dcmri.functions_kinetics.tissue import (
     conc_tissue_u,
     conc_tissue_fx,
     conc_tissue_nx,
@@ -128,7 +128,7 @@ from dcmri.functions_kinetics.functions_tissue import (
     flux_tissue_2cu,
     flux_tissue_2cx,
 )
-from dcmri.functions_kinetics.functions_liver import (
+from dcmri.functions_kinetics.liver import (
     # conc_liver_1i_ec_d,
     conc_liver_1i_ec,
     conc_liver_1i_ec_hf,
@@ -163,7 +163,7 @@ from dcmri.functions_kinetics.functions_liver import (
     conc_liver_2i_ic_u,
     conc_liver_2i_ic_u_nsu,
 )
-from dcmri.functions_kinetics.functions_kidney import (
+from dcmri.functions_kinetics.kidney import (
     conc_kidney_2cf,
     conc_kidney_2pf,
     conc_kidney_cpf,
@@ -177,13 +177,13 @@ from dcmri.functions_kinetics.functions_kidney import (
     conc_kidney_hfu,
     conc_kidney_cm9,
 )
-from dcmri.functions_kinetics.functions_aorta import ( 
+from dcmri.functions_kinetics.aorta import ( 
     flux_aorta,
 )
-from dcmri.functions_kinetics.functions_inv import (
+from dcmri.functions_kinetics.inv import (
     linfit_2cfm
 )
-from dcmri.functions_kinetics.functions_input import (
+from dcmri.functions_kinetics.input import (
     ca_injection
 )
 
@@ -250,7 +250,7 @@ from dcmri.functions_inverse import (
     vfa_nonlinear,
     vfa_linear,
 )
-from dcmri.functions_dro.functions_aif import (
+from dcmri.functions_dro.aif import (
     aif_parker,
     aif_tristan,
     aif_tristan_rat,
@@ -258,31 +258,31 @@ from dcmri.functions_dro.functions_aif import (
 from dcmri.functions_dro.phantoms import (
     shepp_logan,
 )
-from .core.quantity import (
+from dcmri.core.quantity import (
     Qty
 )
 from dcmri.core.module import (
     Module,
     InvalidState,
 )
-from dcmri.modules_tissues.modules_generic import (
+from dcmri.modules_tissues.generic import (
     RelaxivityGeneric,
     WaterExchangeGeneric,
 )
-from dcmri.modules_tissues.modules_tissue_x import (
+from dcmri.modules_tissues.tissue_x import (
     KineticsTissueX,
     RelaxivityTissueX,
     WaterExchangeTissueX,
 )
-from dcmri.modules_tissues.modules_liver import (
+from dcmri.modules_tissues.liver import (
     RelaxivityLiver,
     WaterExchangeLiver,
 )
-from dcmri.modules_tissues.modules_kidney import (
+from dcmri.modules_tissues.kidney import (
     RelaxivityKidney,
     WaterExchangeKidney,
 )
-from dcmri.modules_tissues.modules_artery import (
+from dcmri.modules_tissues.artery import (
     RelaxivityArtery,
     WaterExchangeArtery,
 )
@@ -352,7 +352,6 @@ from dcmri.modules_inverse.cort_med import InverseCortMed
 from dcmri.modules_inverse.tissue_x import InverseTissueX
 from dcmri.modules_inverse.tissue_ls import InverseTissueLS
 
-
-# from dcmri.modules_dro import (
-#     Parker,
-# )
+from dcmri.modules_dro import (
+    Parker,
+)

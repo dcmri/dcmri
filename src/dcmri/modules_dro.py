@@ -2,8 +2,9 @@ from copy import deepcopy
 
 import numpy as np
 
+from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.module import Module
-from dcmri.functions_dro.functions_aif import aif_parker
+from dcmri.functions_dro.aif import aif_parker
 from dcmri.modules_signal import ConcToSignal
 
 PARKER_INPUTS = {
@@ -48,10 +49,11 @@ PARKER_OUTPUTS = {
 }
 
 class Parker(Module):
-    def __init__(self, imap: dict=None, omap: dict=None, iomap: dict=None, cmap: dict=None, **config):
-        self._set(config, cmap)
+    def _init(self):
         self._conc2sig = ConcToSignal()
-        self.map_io(imap, omap, iomap)
+
+    def _set(self, state:dict=None):
+        self._conc2sig.set(state)
 
     def _run(self, data: dict=None, **kwargs) -> dict:
         # --- Initialise with values from the paper
@@ -69,7 +71,7 @@ class Parker(Module):
 
         # --- Compute signals
         p |= {'tC': t, 'C': cb, 'R1b': p['R1_b'], 'R2sb':p['R2s_b']}
-        p |= self._conc2sig(p)
+        p |= self._conc2sig.run(p)
         
         return p 
 
@@ -81,8 +83,11 @@ class Parker(Module):
         outputs |= set(PARKER_OUTPUTS.keys()) 
         outputs |= {'tC', 'C'}
         outputs |= self._conc2sig.outputs   
-        return outputs   
+        return outputs  
+
+    def _default_data(self):
+        return quantity_data(self._inputs()) 
 
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        return self.input_data(p, data)
+        return p if data is None else p | data

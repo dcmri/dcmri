@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute
-from dcmri.functions_kinetics.functions_liver import dpars_liver
+from dcmri.functions_kinetics.liver import dpars_liver
 from dcmri.modules_forward.liver import Liver as ForwardModel
 
 options = deepcopy(ForwardModel._options) 

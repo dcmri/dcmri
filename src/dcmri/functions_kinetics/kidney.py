@@ -1,7 +1,7 @@
 import copy
 import numpy as np
 
-import dcmri.functions_kinetics.functions_blocks as pk
+import dcmri.functions_kinetics.blocks as pk
 
 
 PARAMETERS = {

@@ -2,7 +2,7 @@ import numpy as np
 from scipy.integrate import cumulative_trapezoid
 
 import dcmri as dc
-from dcmri.functions_kinetics.functions_tissue import dpars_tissue
+from dcmri.functions_kinetics.tissue import dpars_tissue
 
 
 def test_conc_tissue():

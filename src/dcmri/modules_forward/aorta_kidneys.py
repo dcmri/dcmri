@@ -188,8 +188,8 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.sequences import sequence_channels
-from dcmri.modules_tissues.modules_kidney import RelaxivityKidney, WaterExchangeKidney
-from dcmri.modules_tissues.modules_artery import RelaxivityArtery, WaterExchangeArtery
+from dcmri.modules_tissues.kidney import RelaxivityKidney, WaterExchangeKidney
+from dcmri.modules_tissues.artery import RelaxivityArtery, WaterExchangeArtery
 from dcmri.modules_kinetics_conc import ConcAortaKidneys
 from dcmri.modules_signal import ConcToSignal
 

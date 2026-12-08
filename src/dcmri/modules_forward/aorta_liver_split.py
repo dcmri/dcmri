@@ -206,8 +206,8 @@ from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.sequences import sequence_channels, get_sequence
 
-from dcmri.modules_tissues.modules_liver import WaterExchangeLiver, RelaxivityLiver
-from dcmri.modules_tissues.modules_artery import WaterExchangeArtery, RelaxivityArtery
+from dcmri.modules_tissues.liver import WaterExchangeLiver, RelaxivityLiver
+from dcmri.modules_tissues.artery import WaterExchangeArtery, RelaxivityArtery
 
 from dcmri.modules_kinetics_conc import ConcAortaLiver
 from dcmri.modules_signal import ConcToRelax, RelaxToSignal

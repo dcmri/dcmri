@@ -108,7 +108,7 @@ import matplotlib.pyplot as plt
 from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.module import Module
 from dcmri.core.sequences import sequence_channels
-from dcmri.modules_tissues.modules_liver import RelaxivityLiver, WaterExchangeLiver
+from dcmri.modules_tissues.liver import RelaxivityLiver, WaterExchangeLiver
 from dcmri.modules_kinetics_conc import ConcLiver
 from dcmri.modules_signal import ConcToSignal
 

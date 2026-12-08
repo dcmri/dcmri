@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.integrate import trapezoid
-from dcmri.functions_kinetics.functions_blocks import flux
+from dcmri.functions_kinetics.blocks import flux
 
 
 def flux_aorta(

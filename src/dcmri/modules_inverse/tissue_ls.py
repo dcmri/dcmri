@@ -8,7 +8,7 @@ from dcmri.core.quantity import Qty, quantity_data
 from dcmri.core.sequences import sequence_channels, sequence_repetition_time
 from dcmri.core.module import Module
 from dcmri.functions_utils.fit import save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.functions_tissue_ls import irf_ls
+from dcmri.functions_kinetics.tissue_ls import irf_ls
 from dcmri.modules_signal_to_conc import SignalToConc
 
 
