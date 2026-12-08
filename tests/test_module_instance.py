@@ -84,8 +84,48 @@ def test_inverse_aorta():
     state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': '3D-SR-SS', 'tof_corr': False, 'magnitude': False, 'trigger': True, 'calibrate': True, 'baseline': 'measured', 'heartlung': 'comp', 'organs': 'comp', 'kidneys': 'plug', 'liver': 'plug', 'lagut': 'pass', 'bolus': 'double'} 
     _test_instance(dc.InverseAorta, state)
 
+def test_inverse_aorta_liver_drug():
+    state = {'inflow': 'pool', 'sequence': 'ZTE-3D-SPGR-SSI', 'tof_corr': False, 'magnitude': True, 'trigger': True, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'double', 'heartlung': 'pfcomp', 'organs': '2cxm', 'lagut': 'plucom', 'liver': '1I-IC', 'non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin', 'estimate_bat': 'none'}
+    _test_instance(dc.InverseAortaLiverDrug, state)
+
+def test_inverse_aorta_liver_split():
+    state = {'sequence': '2D-SR-SPGR', 'tof_corr': False, 'inflow': 'none', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'N', 'baseline': 'measured', 'bolus': 'dual', 'heartlung': 'pfcomp', 'organs': '2cxm', 'lagut': 'comp', 'liver': '1I-IC', 'non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'quad'}
+    _test_instance(dc.InverseAortaLiverSplit, state)
+
+def test_inverse_aorta_liver_split_drug():
+    state = {'sequence': '3D-SPGR-SS', 'tof_corr': False, 'inflow': 'none', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'single', 'heartlung': 'pfcomp', 'organs': 'comp', 'lagut': 'comp', 'liver': '1I-EC', 'non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin'}
+    _test_instance(dc.InverseAortaLiverSplitDrug, state)
+
+def test_inverse_liver():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'kinetics': '1I-EC', 'non_stationary': None, 'input': True}
+    _test_instance(dc.InverseLiver, state)
+
+def test_inverse_kidney():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'quad', 'inflow': 'pool', 'sequence': '2D-GE-EPI', 'magnitude': True, 'trigger': True, 'calibrate': True, 'water_exchange': 'F', 'baseline': 'measured', 'kinetics': 'HFU', 'aif': 'measured'}
+    _test_instance(dc.InverseKidney, state)
+
+def test_inverse_cortmed():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'kinetics': '7C'}
+    _test_instance(dc.InverseCortMed, state)
+
+def test_inverse_tissue_x():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': '3D-SPGR', 'magnitude': False, 'trigger': False, 'calibrate': False, 'water_exchange': 'FF', 'kinetics': 'WV', 'baseline': 'literature'}
+    _test_instance(dc.InverseTissueX, state)
+
+def test_inverse_tissue_ls():
+    state = {'sequence': '3D-SPGR-SS', 'calibrate': True}
+    _test_instance(dc.InverseTissueLS, state)
+
 if __name__ == '__main__':
-    test_inverse_aorta()
+    test_inverse_tissue_ls()
+    # test_inverse_tissue_x()
+    # test_inverse_cortmed()
+    # test_inverse_liver()
+    # test_inverse_kidney()
+    # test_inverse_aorta_liver_split_drug()
+    # test_inverse_aorta_liver_split()
+    # test_inverse_aorta_liver_drug()
+    # test_inverse_aorta()
     # test_inverse_aorta_liver()
     # test_inverse_aorta_portal_liver()
     # test_inverse_aorta_kidneys()

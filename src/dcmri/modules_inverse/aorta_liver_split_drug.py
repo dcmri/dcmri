@@ -202,11 +202,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
-from dcmri.core.quantity import Qty, update_bounds
+from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug as ForwardModel
 from dcmri.functions_kinetics.functions_liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
+from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug as ForwardModel
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}
 default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
@@ -215,23 +215,19 @@ ROIS = ['ao', 'li']
 SCANS = [1, 2, 3, 4]
 
 class InverseAortaLiverSplitDrug(Module):
-
-    options = options
-    default_state = default_state
+    _options = options
+    _default_state = default_state
 
     quantities = {
         'kd': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'drug effect on tissue transfer rate', 'unit': 'mL/sec/cm3', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
         'ke': {'init': 0.5, 'bounds': (-100, 100), 'name': 'drug effect size on tissue transfer rate', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
         'kc': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'diurnal change of tissue transfer rate', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
+    def _init(self):
+        self._forward = ForwardModel()
 
-    _all_inputs = {'ki_2_e2h', 'FA_3', 'SA_4', 'Nk0_4', 'TP_1', 'NSR_1_ao', 'TA_2', 'NSR_2_ao', 'Ef_2_li', 'nb_1', 'PA_1', 'iz_4', 'BAT_2', 'Nk0_1', 'Ei_2_li', 'iStrig_1_li', 'TE2_1', 'iStrig_3_li', 'S_4_li', 'Ti_2_h', 'TE2_2', 'TE1_1', 'TE_2', 'D_hl', 'Nz_2', 'S0_3_li', 'SA_2', 'vol_1_li', 'S0_4_ao', 'NSR_4_ao', 'NSR_3_li', 'tS_1_li', 'iz_2', 'v_e', 'S_4_ao', 'dose_1', 'Tf_2_h', 'k_2_e2h', 'E_2_li', 'tS_3_li', 'TF', 'T_e_or', 'S0_4_li', 'Nk0_2', 'rate_2', 'TP_4', 'TD_2', 'TA_3', 'TR_1', 'Nph_3', 'iStrig_3_ao', 'T_hl', 'dose_3', 'R1_h', 'CO', 'NSR_1_li', 'weight', 'FA_2', 'TE1_2', 'vol_2_li', 'Nz_3', 'v_e_li', 'NSR_2_li', 'k_1_e2h', 'tS_4_li', 'Nk0_3', 'rate_4', 'B1corr_2_ao', 'tS_4_ao', 'S_3_li', 'FA_4', 'TR_4', 'Nz_1', 'tS_3_ao', 'Ef_1_li', 'TE2_3', 'R1_li', 'field_strength', 'vol_1_ao', 'B1corr_3_ao', 'ffa', 'S0_3_ao', 'B1corr_4_li', 'PA_3', 'T_lag', 'D_lag', 'T_gu', 'iStrig_2_ao', 'TE2_4', 'E_or', 'BAT_4', 'nb_2', 'TE_4', 'iz_1', 'TE1_3', 'B1corr_3_li', 'dose_2', 'dose_tolerance', 'TE_3', 'v_h', 'B1corr_4_ao', 'TD_3', 'iStrig_4_li', 'S_3_ao', 'B1corr_1_ao', 'PA_2', 'NSR_4_li', 'rate_3', 'iStrig_4_ao', 'kf_2_e2h', 'iStrig_2_li', 'S0_2_ao', 'B1corr_2_li', 'tS_2_li', 'bdel', 'Ei_1_li', 'tS_2_ao', 'E_ki', 'TA_1', 'Nph_4', 'T_2_h', 'S0_1_ao', 'S0_2_li', 'Tf_1_h', 'T_b_or', 'agent', 'TR_3', 'Nph_2', 'Ti_1_h', 'PA_4', 'S0_1_li', 'dt', 'v_li', 'S_2_ao', 'kf_1_e2h', 'TP_2', 'TD_4', 'rate_1', 'S_1_ao', 'SA_3', 'TP_3', 'NSR_3_ao', 'PSw', 'SA_1', 'TE_1', 'fCO_li', 'E_1_li', 'Nph_1', 'TD_1', 'ki_1_e2h', 'nb_3', 'T_1_h', 'BAT_3', 'TA_4', 'TE1_4', 'TR_2', 'Nz_4', 'R1_e', 'B1corr_1_li', 'BAT_1', 'H', 'FA_1', 'pfree', 'tS_1_ao', 'R1_b', 'iStrig_1_ao', 'me', 'iz_3', 'vol_2_ao', 'S_2_li', 'S_1_li', 'nb_4', 'T_la', 'dose_4'}
-    _all_outputs = {'pcov', 'pars', 'popt', 'loss', 'psdev'}
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-        self._forward = ForwardModel(**self.config)
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._forward.set(state)
 
     def _predict(self, p):
         pred = self._forward.run(p)
@@ -380,7 +376,7 @@ class InverseAortaLiverSplitDrug(Module):
         if p['pfree'] is None:
             p['pfree'] = self._pfree() 
         else:
-            p['pfree'] = self.map_data(p['pfree'], all=False, include={'BAT_1', 'BAT_2', 'BAT_3', 'BAT_4'})
+            p['pfree'] |= {k: Qty(k).bounds for k in {'BAT_1', 'BAT_2', 'BAT_3', 'BAT_4'}}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Remove BAT if dose is zero (TODO: remove)
@@ -388,11 +384,6 @@ class InverseAortaLiverSplitDrug(Module):
             for idx in [2, 4]:
                 if p[f'dose_{idx}'] == 0:
                     p['pfree'].pop(f'BAT_{idx}', None)
-
-        # if self._state['bolus'] in ['single', 'double']:
-        #     bats = ['BAT_1', 'BAT_2']
-        # else:
-        #     bats = ['BAT_1', 'BAT_2', 'BAT_3', 'BAT_4']
 
         # Compute inverse
         signal = (
@@ -406,10 +397,8 @@ class InverseAortaLiverSplitDrug(Module):
             p['S_3_li'], 
             p['S_4_li'],
         )
-
         output = train_brute(self._predict, signal, p, p['pfree'], **kwargs)
         output['pars'] = self._pder(p, output['popt'])
-
         return output
 
     def _inputs(self) -> set:
@@ -433,6 +422,9 @@ class InverseAortaLiverSplitDrug(Module):
     
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
         pfree = {
@@ -444,13 +436,13 @@ class InverseAortaLiverSplitDrug(Module):
         }
 
         p = self._default_data()
-        p |= self._forward._dummy_data()
+        p |= self._forward.dummy_data()
 
         pred = self._forward.run(p)
         p |= {
             'nb_1': 5,
             'nb_2': 5,
-            'pfree': self._forward.filter_data(pfree),
+            'pfree':  {k: v for k, v in pfree.items() if k in self._inputs()}
         }
         for roi in ROIS:  
             for scan in SCANS:      
@@ -459,14 +451,13 @@ class InverseAortaLiverSplitDrug(Module):
                     f'S_{scan}_{roi}': pred[f'S_{scan}_{roi}'], 
                 }
             
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
 
-    def plot(self, data: dict, result:dict=None, xlim:dict=None, clim:list=None, fname:str=None, show=True):
-        if result is None:
-            result = self._run(data)
-        # p = self.map_data(data | result['popt'])
-        p = self.map_data(data | result['pars'])
+    def _plot(self, results:dict=None, data: dict=None, xlim:dict=None, clim:list=None, fname:str=None, show=True):
+        if results is None:
+            results = self._run(data)
+        p = data | results['pars']
 
         if isinstance(xlim, (list, tuple)):
             xlim = {1: xlim, 2: xlim}
@@ -476,8 +467,8 @@ class InverseAortaLiverSplitDrug(Module):
         # Not an input parameter but required by forward model
         if self._state['estimate_bat'] != 'none':
             for bat in ['BAT_1', 'BAT_2', 'BAT_3', 'BAT_4']:
-                if bat in result['popt']:
-                    p[bat] = result['popt'][bat]
+                if bat in results['popt']:
+                    p[bat] = results['popt'][bat]
 
         self._preproc(p)
         pred = self._forward.run(p)

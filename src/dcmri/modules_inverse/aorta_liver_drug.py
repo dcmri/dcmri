@@ -146,11 +146,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
-from dcmri.core.quantity import Qty, update_bounds
+from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.modules_forward.aorta_liver_drug import AortaLiverDrug as ForwardModel
 from dcmri.functions_kinetics.functions_liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
+from dcmri.modules_forward.aorta_liver_drug import AortaLiverDrug as ForwardModel
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
 default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
@@ -161,22 +161,19 @@ ROIS = ['ao', 'li']
 SCANS = [1, 2]
 
 class InverseAortaLiverDrug(Module):
-
-    options = options
-    default_state = default_state
+    _options = options
+    _default_state = default_state
 
     quantities = {
         'kd': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'drug effect on tissue transfer rate', 'unit': 'mL/sec/cm3', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
         'ke': {'init': 0.5, 'bounds': (-100, 100), 'name': 'drug effect size on tissue transfer rate', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
 
-    _all_inputs = {'tS_1_ao', 'rate_4', 'Nz_1', 'TP_2', 'iStrig_2_ao', 'nb_1', 'dose_1', 'Tf_2_h', 'E_1_li', 'pfree', 'field_strength', 'TE1_1', 'nb_2', 'B1corr_2_li', 'k_2_e2h', 'Ei_1_li', 'S_1_li', 'E_ki', 'PA_2', 'BAT_1', 'T_hl', 'E_2_li', 'R1_b', 'TE1_2', 'Nk0_2', 'NSR_1_li', 'iStrig_1_li', 'PSw', 'Nph_1', 'R1_li', 'TR_2', 'TE_1', 'T_e_or', 'SA_1', 'dose_tolerance', 'TE_2', 'dose_3', 'Nph_2', 'S0_2_li', 'fCO_li', 'iz_1', 'B1corr_1_li', 'R1_e', 'iStrig_1_ao', 'TE2_1', 'TA_1', 'v_h', 'Tf_1_h', 'E_or', 'T_2_h', 'S_2_li', 'dose_2', 'Ef_2_li', 'NSR_1_ao', 'PA_1', 'ki_1_e2h', 'TA_2', 'tS_2_ao', 'ki_2_e2h', 'TP_1', 'FA_1', 'k_1_e2h', 'ffa', 'T_la', 'B1corr_2_ao', 'rate_1', 'T_1_h', 'TR_1', 'dose_4', 'Ti_1_h', 'NSR_2_li', 'bdel', 'vol_1_li', 'Nz_2', 'vol_2_li', 'me', 'v_e_li', 'v_e', 'Ti_2_h', 'v_li', 'weight', 'S0_2_ao', 'D_hl', 'S_2_ao', 'vol_1_ao', 'tS_1_li', 'NSR_2_ao', 'agent', 'tS_2_li', 'kf_2_e2h', 'TD_2', 'iz_2', 'TD_1', 'FA_2', 'TE2_2', 'rate_3', 'kf_1_e2h', 'S0_1_ao', 'vol_2_ao', 'T_lag', 'D_lag', 'T_gu', 'BAT_2', 'dt', 'Ef_1_li', 'iStrig_2_li', 'CO', 'rate_2', 'S0_1_li', 'TF', 'Ei_2_li', 'T_b_or', 'B1corr_1_ao', 'R1_h', 'Nk0_1', 'S_1_ao', 'SA_2', 'H'}
-    _all_outputs = {'popt', 'loss', 'pars', 'psdev', 'pcov'}
+    def _init(self):
+        self._forward = ForwardModel()
 
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-        self._forward = ForwardModel(**self.config)
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._forward.set(state)
 
     def _predict(self, p):
         pred = self._forward.run(p)
@@ -272,7 +269,7 @@ class InverseAortaLiverDrug(Module):
         if p['pfree'] is None:
             p['pfree'] = self._pfree() 
         else:
-            p['pfree'] = self.map_data(p['pfree'], all=False, include={'BAT_1', 'BAT_2'})
+            p['pfree'] |= {k: Qty(k).bounds for k in {'BAT_1', 'BAT_2'}}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
@@ -301,17 +298,20 @@ class InverseAortaLiverDrug(Module):
     
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self._forward._dummy_data()
+        p |= self._forward.dummy_data()
 
         pfree = {'CO': (10, 300), 'BAT_1': (-60, 60), 'BAT_2': (-60, 60)}
 
         pred = self._forward.run(p)
         p |= {
             'nb': 5,
-            'pfree': self._forward.filter_data(pfree),
+            'pfree': {k: v for k, v in pfree.items() if k in self._inputs()},
         }
         for roi in ROIS:  
             for scan in SCANS:      
@@ -320,19 +320,19 @@ class InverseAortaLiverDrug(Module):
                     f'S_{scan}_{roi}': pred[f'S_{scan}_{roi}'], 
                 }
             
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
 
-    def plot(self, data: dict, result:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
-        if result is None:
-            result = self._run(data)
-        p = self.map_data(data | result['pars'])
+    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
+        if results is None:
+            results = self._run(data)
+        p = data | results['pars']
 
         # Not an input parameter but required by forward model
         if self._state['estimate_bat'] != 'none':
             for bat in ['BAT_1', 'BAT_2']:
-                if bat in result['popt']:
-                    p[bat] = result['popt'][bat]
+                if bat in results['popt']:
+                    p[bat] = results['popt'][bat]
 
         self._preproc(p)
         pred = self._forward.run(p)

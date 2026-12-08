@@ -129,14 +129,15 @@ def test_forward():
 
 def test_inverse():
     for cls in [
-        # dc.CortMed, 
-        # dc.TissueLS,
+        dc.TissueLS,
         # dc.TissueX,
+        # dc.CortMed, 
         # dc.Kidney,
         # dc.Liver,
         # dc.AortaLiverSplitDrug,
         # dc.AortaLiverSplit,
-        dc.InverseAorta,
+        # dc.AortaLiverDrug,
+        # dc.InverseAorta,
         # dc.InverseAortaLiver,
         # dc.InverseAortaPortalLiver,
         # dc.InverseAortaKidneys,

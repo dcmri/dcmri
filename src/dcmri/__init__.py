@@ -326,8 +326,6 @@ from dcmri.modules_signal import (
 from dcmri.modules_signal_to_conc import (
     SignalToConc
 )
-
-# # Forward Models
 from dcmri.modules_forward.aorta import Aorta
 from dcmri.modules_forward.liver import Liver
 from dcmri.modules_forward.kidney import Kidney
@@ -341,19 +339,18 @@ from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug
 from dcmri.modules_forward.aorta_portal_liver import AortaPortalLiver
 from dcmri.modules_forward.aorta_kidneys import AortaKidneys
 
-# # Inverse models
 from dcmri.modules_inverse.aorta import InverseAorta
 from dcmri.modules_inverse.aorta_liver import InverseAortaLiver
 from dcmri.modules_inverse.aorta_portal_liver import InverseAortaPortalLiver
 from dcmri.modules_inverse.aorta_kidneys import InverseAortaKidneys
-# from dcmri.modules_inverse.aorta_liver_drug import InverseAortaLiverDrug
-# from dcmri.modules_inverse.aorta_liver_split import InverseAortaLiverSplit
-# from dcmri.modules_inverse.aorta_liver_split_drug import InverseAortaLiverSplitDrug
-# from dcmri.modules_inverse.liver import InverseLiver
-# from dcmri.modules_inverse.kidney import InverseKidney
-# from dcmri.modules_inverse.cort_med import InverseCortMed
-# from dcmri.modules_inverse.tissue_x import InverseTissueX
-# from dcmri.modules_inverse.tissue_ls import InverseTissueLS
+from dcmri.modules_inverse.aorta_liver_drug import InverseAortaLiverDrug
+from dcmri.modules_inverse.aorta_liver_split import InverseAortaLiverSplit
+from dcmri.modules_inverse.aorta_liver_split_drug import InverseAortaLiverSplitDrug
+from dcmri.modules_inverse.liver import InverseLiver
+from dcmri.modules_inverse.kidney import InverseKidney
+from dcmri.modules_inverse.cort_med import InverseCortMed
+from dcmri.modules_inverse.tissue_x import InverseTissueX
+from dcmri.modules_inverse.tissue_ls import InverseTissueLS
 
 
 # from dcmri.modules_dro import (

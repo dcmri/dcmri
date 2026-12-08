@@ -4,26 +4,25 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
-from dcmri.core.quantity import Qty, update_bounds
+from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute
-from dcmri.modules_forward.liver import Liver as ForwardModel
 from dcmri.functions_kinetics.functions_liver import dpars_liver
+from dcmri.modules_forward.liver import Liver as ForwardModel
 
 options = deepcopy(ForwardModel._options) 
 default_state = deepcopy(ForwardModel._default_state) | {'calibrate': True}
 
+# TODO: Signal to Conc conversion for measured inputs
+
 class InverseLiver(Module):
+    _options = options
+    _default_state = default_state
 
-    options = options
-    default_state = default_state
+    def _init(self):
+        self._forward = ForwardModel()
 
-    _all_inputs = {'tmax', 'BAT', 'duration', 'tS_li', 'PA', 'iz', 'v_li', 'T_h', 'kf_e2h', 'Tf_h', 'TA', 'field_strength', 'S0_li', 'v_e_li', 'TE1', 'nb', 'B1corr_li', 'Nph', 'TD', 'R1_li', 'v_h', 'TE2', 'k_e2h', 'Nz', 'pfree', 'Ti_h', 'tstart', 'TE', 'TP', 'E_li', 'R1_e', 'TR', 'FA', 'ffa', 'Ef_li', 'S_li', 'Nk0', 'F_b_li', 'ki_e2h', 'iStrig_li', 'PSw', 'dt', 'R1_h', 'ci_li', 'Ei_li', 'agent', 'F_p_li', 'me', 'NSR_li'}
-    _all_outputs = {'pars', 'popt', 'loss', 'psdev', 'pcov'}
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-        self._forward = ForwardModel(**self.config)
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._forward.set(state)
 
     def _predict(self, p):
         pred = self._forward.run(p)
@@ -58,8 +57,6 @@ class InverseLiver(Module):
         # Initialize pfree if needed
         if p['pfree'] is None:
             p['pfree'] = self._pfree() 
-        else:
-            p['pfree'] = self.map_data(p['pfree'], all=False)
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
@@ -79,24 +76,28 @@ class InverseLiver(Module):
     
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self._forward._dummy_data()
+        p |= self._forward.dummy_data()
 
         pred = self._forward.run(p)
+        pfree = {'v_e_li': (0, 1), 'F_p_li': (0, 1)}
         p |= {
             'nb': 5,
-            'pfree': self._forward.filter_data({'v_e_li': (0, 1), 'F_p_li': (0, 1)}),
+            'pfree': {k: v for k, v in pfree.items() if k in self._inputs()},
             'tS_li': pred['tS_li'],
             'S_li': pred['S_li'],
         }
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
-    def plot(self, data: dict, result:dict=None, xlim:list=None, fname:str=None, show=True):
-        if result is None:
-            result = self._run(data)
-        p = self.map_data(data | result['pars'])
+    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
+        if results is None:
+            results = self._run(data)
+        p = data | results['pars']
         
         self._preproc(p)
         pred = self._forward.run(p)

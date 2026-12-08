@@ -102,34 +102,35 @@
 # | popt  | a.u. | dictionary of optimized free parameter values  | Signal          | 1    |        |       |       |
 # | psdev | a.u. | dictionary with parameter standard deviations  | Signal          | 1    |        |       |       |
 # +-----------------------------------------------------------------------------------------------------------------+
-
 from copy import deepcopy
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 from dcmri.core.module import Module
-from dcmri.core.quantity import Qty, update_bounds
-from dcmri.functions_utils.fit import train_brute
+from dcmri.core.quantity import Qty, quantity_data, update_bounds
+from dcmri.core.sequences import sequence_repetition_time
+from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
+from dcmri.modules_signal_to_conc import SignalToConc
 from dcmri.modules_forward.cort_med import CortMed as ForwardModel
 
-options = deepcopy(ForwardModel._options) 
-default_state = deepcopy(ForwardModel._default_state) | {'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'aif': {'fixed', 'measured'}}
+default_state = deepcopy(ForwardModel._default_state) | {'aif': 'fixed', 'calibrate': True}
 
 ROIS = ['kc', 'km']
 
 class InverseCortMed(Module):
+    _options = options
+    _default_state = default_state
 
-    options = options
-    default_state = default_state
+    def _init(self):
+        self._forward = ForwardModel()
+        self._sig2conc = SignalToConc()
 
-    _all_inputs = {'TE2', 'TA', 'TE', 'tS_kc', 'TR', 'v_cd', 'T_gc', 'H', 'c_ar', 'R1_gc', 'v_lh', 'B1corr_kc', 'Scal_kc', 'PA', 'iStrig_kc', 'PSw', 'T_pt', 'R1_vb', 'R1_lh', 'v_vb', 'R1_pt', 'T_lh', 'T_pcv', 'T_dt', 'Nz', 'v_dt', 'NSR_km', 'S0_km', 'T_ar', 'iScal_kc', 'S0_kc', 'iStrig_km', 'Nk0', 'Nph', 'R1_dt', 'tstart', 'v_gc', 'T_cd', 'NSR_kc', 'v_pt', 'pfree', 'FA', 'nb', 'dt', 'field_strength', 'Scal_km', 'me', 'TD', 'S_kc', 'S_km', 'TE1', 'TP', 'iScal_km', 'ffc', 'R1_cd', 'B1corr_km', 'tS_km', 'iz', 'agent', 'F_p_ki', 'E_ki'}
-    _all_outputs = {'loss', 'pcov', 'psdev', 'popt'}
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-        self._forward = ForwardModel(**self.config)
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._forward.set(state)
+        if state['aif'] == 'measured':
+            self._sig2conc.set(state)
 
     def _predict(self, p):
         pred = self._forward.run(p)
@@ -147,6 +148,14 @@ class InverseCortMed(Module):
                 p[f'Scal_{roi}'] = p[f'S_{roi}'][:, :, :p['nb']]
                 p[f'iScal_{roi}'] = np.arange(p['nb'])
 
+        # Derive AIF if needed
+        if self._state['aif'] == 'measured':
+            tr = sequence_repetition_time(self._state['sequence'], p)
+            tmax = max(p['tS_ar']) + 2 * (tr + p['dt'])
+            t = np.arange(0, tmax, p['dt'])
+            c_ar = self._sig2conc.run(p | {'S': p['S_ar'], 'R1b': p['R1_b']})['C']
+            p['c_ar'] = np.interp(t, p['tS_ar'], c_ar) 
+
     def _pfree(self):
         inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
@@ -159,15 +168,14 @@ class InverseCortMed(Module):
 
         # Initialize pfree if needed
         if p['pfree'] is None:
-            p['pfree'] = self._pfree() 
-
-        p['pfree'] = update_bounds(p['pfree'], value=p)
+            p['pfree'] = self.pfree() 
+        p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
         signal = tuple([p[f'S_{roi}'].reshape(-1) for roi in ROIS])
         output = train_brute(self._predict, signal, p, p['pfree'], **kwargs)
 
-        return output
+        return p | output # include c_ar
 
     def _inputs(self) -> set:
         inputs = self._forward.inputs
@@ -182,28 +190,35 @@ class InverseCortMed(Module):
     
     def _outputs(self) -> set:
         outputs = {'popt', 'psdev', 'pcov', 'loss'}
+        if self._state['aif'] == 'measured':
+            outputs |= {'c_ar'}
         return outputs
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
 
+        pfree = {'F_p_ki': (0, 1), 'E_ki': (0, 1)}
         p |= {
             'nb': 5,
-            'pfree': self._forward.filter_data({'F_p_ki': (0, 1), 'E_ki': (0, 1)}),
+            'pfree': {k: v for k, v in pfree.items() if k in self._inputs()},
         }
-        p |= self._forward._dummy_data()
+        p |= self._forward.dummy_data()
         pred = self._forward.run(p)
         for roi in ROIS:
             p |= {
                 f'tS_{roi}': pred[f'tS_{roi}'],
                 f'S_{roi}': pred[f'S_{roi}'],
             }
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
-    def plot(self, data: dict, result:dict=None, xlim:list=None, fname:str=None, show=True):
-        if result is None:
-            result = self._run(data)
-        p = self.map_data(data | result['popt'])
+    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
+        if results is None:
+            results = self._run(data)
+        p = data | results['popt']
+
         self._preproc(p)
         pred = self._forward.run(p)
 
@@ -242,3 +257,15 @@ class InverseCortMed(Module):
             plt.show()
         else:
             plt.close()
+
+    def save(self, result:dict, filepath:str, subj='subject_id', study='study_id'):
+        save_results(result, filepath, subj, study)
+
+    def load(self, filepath:str):
+        return read_results(filepath)
+
+    def plot_pcov(self, result: dict, fname: str = None, show=True, vmin=-0.025, vmax=0.025):
+        plot_pcov(result, fname, show, vmin, vmax)
+
+    def plot_pvar(self, result: dict, fname: str = None, xlim: list = None, show=True):
+        plot_pvar(result, fname, xlim, show)

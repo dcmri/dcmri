@@ -260,7 +260,7 @@ class InverseAortaKidneys(Module):
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self._forward._dummy_data()
+        p |= self._forward.dummy_data()
 
         pred = self._forward.run(p)
         p |= {

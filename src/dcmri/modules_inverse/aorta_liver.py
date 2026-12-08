@@ -148,7 +148,7 @@ class InverseAortaLiver(Module):
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self._forward._dummy_data()
+        p |= self._forward.dummy_data()
 
         pfree = {'CO': (10, 300), 'BAT': (-60, 60)}
 
@@ -164,7 +164,7 @@ class InverseAortaLiver(Module):
             }
         return p if data is None else p | data
 
-    def plot(self, results:dict=None, data: dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
+    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
         if results is None:
             results = self._run(data)
         p = data | results['pars']

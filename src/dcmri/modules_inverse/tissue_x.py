@@ -96,31 +96,29 @@ from copy import deepcopy
 import numpy as np
 import matplotlib.pyplot as plt
 
-from dcmri.core.module import Module
-from dcmri.core.quantity import Qty, update_bounds
-from dcmri.functions_utils.fit import train_brute
-from dcmri.modules_forward.tissue_x import TissueX as ForwardModel
-from dcmri.functions_kinetics.functions_tissue import dpars_tissue
-from dcmri.modules_signal_to_conc import SignalToConc
+from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.core.sequences import sequence_repetition_time
+from dcmri.core.module import Module
+from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
+from dcmri.functions_kinetics.functions_tissue import dpars_tissue
+from dcmri.modules_forward.tissue_x import TissueX as ForwardModel
+from dcmri.modules_signal_to_conc import SignalToConc
 
 options = deepcopy(ForwardModel._options) | {'aif': {'fixed', 'measured'}}
 default_state = deepcopy(ForwardModel._default_state) | {'aif': 'fixed', 'calibrate': True}
 
 class InverseTissueX(Module):
+    _options = options
+    _default_state = default_state
 
-    options = options
-    default_state = default_state
+    def _init(self):
+        self._forward = ForwardModel()
+        self._sig2conc = SignalToConc()
 
-    _all_inputs = None
-    _all_outputs = None
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-        self._forward = ForwardModel(**self.config)
-        if self._state['aif'] == 'measured':
-            self._sig2conc = SignalToConc(**self.config)
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._forward.set(state)
+        if state['aif'] == 'measured':
+            self._sig2conc.set(state)
 
     def _predict(self, p):
         nt = np.size(p['tS'])
@@ -137,11 +135,12 @@ class InverseTissueX(Module):
             p['Scal'] = p['S'][..., :p['nb']]
             p['iScal'] = np.arange(p['nb'])
 
+        # Derive input concentrations
         if self._state['aif'] == 'measured':
             tr = sequence_repetition_time(self._state['sequence'], p)
             tmax = max(p['tS_ar']) + 2 * (tr + p['dt'])
             t = np.arange(0, tmax, p['dt'])
-            c_ar = self._sig2conc(p | {'S': p['S_ar'], 'R1b': p['R1_b']})['C']
+            c_ar = self._sig2conc.run(p | {'S': p['S_ar'], 'R1b': p['R1_b']})['C']
             p['c_ar'] = np.interp(t, p['tS_ar'], c_ar) 
 
     def pfree(self):
@@ -163,14 +162,12 @@ class InverseTissueX(Module):
         # Initialize pfree if needed
         if p['pfree'] is None:
             p['pfree'] = self.pfree() 
-
-        p['pfree'] = update_bounds(p['pfree'], value=p)
+        p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
         output = train_brute(self._predict, p['S'], p, p['pfree'], **kwargs) 
         output['pars'] = self._pder(p | output['popt'])
-
-        return output
+        return p | output # include c_ar
 
     def _inputs(self) -> set:
         inputs = self._forward.inputs
@@ -188,65 +185,32 @@ class InverseTissueX(Module):
         if self._state['aif'] == 'measured':
             outputs |= {'c_ar'}
         return outputs
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self._forward._dummy_data()
+        p |= self._forward.dummy_data()
 
         pred = self._forward.run(p)
+        pfree = {'v_b': (0, 1), 'v_i': (0, 1), 'v_e': (0, 1), 'F_b': (0, 1)}
         p |= {
             'nb': 5,
-            'pfree': self._forward.filter_data({'v_b': (0, 1), 'v_i': (0, 1), 'v_e': (0, 1), 'F_b': (0, 1)}),
+            'pfree': {k: v for k, v in pfree.items() if k in self._inputs()},
             'tS': pred['tS'],
             'S': pred['S'],
             'tS_ar': pred['tS'],
             'S_ar': np.ones(len(pred['tS'])) ** 2,
         }
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
 
-    def print(self, result: dict = None, data: dict = None):
-        if result is None:
-            result = self._run(data)
+    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
+        if results is None:
+            results = self._run(data)
+        p = data | results['popt']
 
-        header = ['Parameter', 'Unit', 'Reconstructed']
-        if data is not None:
-            header += ['Truth', 'Error']
-
-        rows = []
-        for par, rec in result['popt'].items():
-            row = [par, Qty(par).unit, f'{rec:.4g}']
-            if data is not None:
-                if np.isinf(data[par]):
-                    err = 'nan'
-                elif data[par]==0:
-                    err = 'inf'
-                else:
-                    err = 100 * (rec - data[par]) / data[par]
-                    err = f'{err:.1f} %'
-                row += [f'{data[par]:.4g}', err]
-            rows.append(row)
-
-        # Column widths adapt to the longest entry in each column
-        widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(header)]
-
-        def fmt(cells):
-            return '| ' + ' | '.join(f'{c:<{w}}' for c, w in zip(cells, widths)) + ' |'
-
-        divider = '+-' + '-+-'.join('-' * w for w in widths) + '-+'
-
-        print(divider)
-        print(fmt(header))
-        print(divider)
-        for r in rows:
-            print(fmt(r))
-        print(divider)
-
-
-    def plot(self, data: dict, result:dict=None, xlim:list=None, fname:str=None, show=True):
-        if result is None:
-            result = self._run(data)
-        p = self.map_data(data | result['popt'])
         self._preproc(p)
         pred = self._forward.run(p)
         
@@ -292,6 +256,56 @@ class InverseTissueX(Module):
             plt.show()
         else: 
             plt.close()
+
+    def save(self, result:dict, filepath:str, subj='subject_id', study='study_id'):
+        save_results(result, filepath, subj, study)
+
+    def load(self, filepath:str):
+        return read_results(filepath)
+
+    def plot_pcov(self, result: dict, fname: str = None, show=True, vmin=-0.025, vmax=0.025):
+        plot_pcov(result, fname, show, vmin, vmax)
+
+    def plot_pvar(self, result: dict, fname: str = None, xlim: list = None, show=True):
+        plot_pvar(result, fname, xlim, show)
+
+    def print(self, result: dict = None, data: dict = None):
+        if result is None:
+            result = self._run(data)
+
+        header = ['Parameter', 'Unit', 'Reconstructed']
+        if data is not None:
+            header += ['Truth', 'Error']
+
+        rows = []
+        for par, rec in result['popt'].items():
+            row = [par, Qty(par).unit, f'{rec:.4g}']
+            if data is not None:
+                if np.isinf(data[par]):
+                    err = 'nan'
+                elif data[par]==0:
+                    err = 'inf'
+                else:
+                    err = 100 * (rec - data[par]) / data[par]
+                    err = f'{err:.1f} %'
+                row += [f'{data[par]:.4g}', err]
+            rows.append(row)
+
+        # Column widths adapt to the longest entry in each column
+        widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(header)]
+
+        def fmt(cells):
+            return '| ' + ' | '.join(f'{c:<{w}}' for c, w in zip(cells, widths)) + ' |'
+
+        divider = '+-' + '-+-'.join('-' * w for w in widths) + '-+'
+
+        print(divider)
+        print(fmt(header))
+        print(divider)
+        for r in rows:
+            print(fmt(r))
+        print(divider)
+
 
 COLOR = {
     'Plasma': 'darkred',
