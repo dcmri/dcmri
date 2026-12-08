@@ -1,5 +1,5 @@
 # +--------------------------------------------------------------------------------------------------+
-# |                            InverseAortaKidneys - all configs (n = 21)                            |
+# |                            InverseAortaKidneys - all options (n = 21)                            |
 # +-------------------+-----------------------------------------------------------------+------------+
 # | Key               | Values                                                          | Default    |
 # +-------------------+-----------------------------------------------------------------+------------+
@@ -144,37 +144,34 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
-from dcmri.core.quantity import Qty, print_quantities, update_bounds
+from dcmri.core.quantity import Qty, quantity_data, print_quantities, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.forward.aorta_kidneys import AortaKidneys as ForwardModel
 from dcmri.functions_kinetics.functions_kidney import dpars_kidney
-from dcmri.inverse.functions import estimate_bat
+from dcmri.functions_inverse import estimate_bat
+from dcmri.modules_forward.aorta_kidneys import AortaKidneys as ForwardModel
 
-configs = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
-defaults = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
+options['bolus'].discard('dual') # Only meaningful for split protocols
 
-configs['bolus'].discard('dual') # Only meaningful for split protocols
+default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
 
 ROIS = ['ao', 'lk', 'rk']
 
 class InverseAortaKidneys(Module):
+    _options = options
+    _default_state = default_state
 
-    configs = configs
-    defaults = defaults
     quantities = {
         'E_li': {'init': 0.0, 'bounds': (0.0, 1.0), 'name': 'extraction fraction in liver', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
+    def _init(self):
+        self._forward = ForwardModel()
 
-    _all_inputs = {'Tb', 'Db', 'D_p_lk', 'D_p_rk', 'T_vc', 'D_vc', 'nb', 'pfree', 'Nz', 'S0_lk', 'dose_1', 'F_u_lk', 'PA', 'F_u_rk', 'H', 'h_u_rk', 'NSR_rk', 'iStrig_ao', 'S_rk', 'TD', 'B1corr_lk', 'TA', 'T_hl', 'v_b', 'iStrig_rk', 'S0_rk', 'bdel', 'NSR_lk', 'T_b_or', 'S0_ao', 'S_ao', 'agent', 'rate', 'TF', 'iStrig_lk', 'tS_lk', 'R1_ki', 'T_gu', 'rate_1', 'vol_lk', 'T_u_lk', 'D_hl', 'TP', 'tS_ao', 'TR', 'B1corr_ao', 'T_lka', 'T_rka', 'dose_2', 'DRPF', 'S_lk', 'tS_rk', 'T_e_or', 'dose_tolerance', 'NSR_ao', 'v_ki', 'dose', 'dt', 'v_p_lk', 'rate_2', 'Nph', 'TE', 'F_u', 'vol_rk', 'TE1', 'TE2', 'E_or', 'FF_lk', 'R1_c', 'iz', 'FA', 'E_li', 'PSw', 'v_p_rk', 'R1_b', 'Nk0', 'FF_rk', 'weight', 'vol_ao', 'B1corr_rk', 'T_u_rk', 'h_u_lk', 'CO', 'fCO_ki', 'R1_u', 'v_u', 'SA', 'me', 'field_strength', 'v_c'}
-    _all_outputs = {'psdev', 'pcov', 'popt', 'pars', 'loss'}
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-        self.forward = ForwardModel(**self.config)
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._forward.set(state)
 
     def _predict(self, p):
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         time = tuple([p[f'tS_{roi}'].reshape(-1) for roi in ROIS])
         return tuple([pred[f'S_{roi}'][:, :, :len(time[i])].reshape(-1) for i, roi in enumerate(ROIS)])
 
@@ -204,7 +201,7 @@ class InverseAortaKidneys(Module):
                     p[f'S_{roi}'] = p[f'S_{roi}'][:, :, p[f'iStrig_{roi}']] 
 
     def pfree(self):
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         pfree |= {'BAT'}
         if not self._state['calibrate']:
@@ -219,7 +216,7 @@ class InverseAortaKidneys(Module):
         p |= {k: v for k, v in data.items() if Qty(k).name == 'BAT'}
         return p | popt
 
-    def _call(self, p: dict=None, **kwargs) -> dict:
+    def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p) 
 
         # Estimate BAT if needed
@@ -229,7 +226,7 @@ class InverseAortaKidneys(Module):
         if p['pfree'] is None:
             p['pfree'] = self.pfree() 
         else:
-            p['pfree'] = self.map_data(p['pfree'], all=False, include={'BAT'})
+            p['pfree'] = p['pfree'] | {'BAT': Qty('BAT').bounds}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
@@ -240,7 +237,7 @@ class InverseAortaKidneys(Module):
         return output
 
     def _inputs(self) -> set:
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         inputs |= {'pfree'}
         for roi in ROIS:
             inputs |= {f'tS_{roi}', f'S_{roi}'}
@@ -256,40 +253,38 @@ class InverseAortaKidneys(Module):
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
 
-    def init(self):
-        p = super().init()
-        p['E_li'] = 0
-        return p
+    def _default_data(self):
+        data = quantity_data(self._inputs())
+        data['E_li'] = 0
+        return data
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self.forward._dummy_data()
+        p |= self._forward._dummy_data()
 
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb': 5,
-            'pfree': self.forward.filter_data({'CO': (10, 300), 'BAT': (-60, 60)}),
+            'pfree': {k: v for k, v in {'CO': (10, 300), 'BAT': (-60, 60)}.items() if k in self._inputs()},
         }
         for roi in ROIS:        
             p |= {
                 f'tS_{roi}': pred[f'tS_{roi}'],
                 f'S_{roi}': pred[f'S_{roi}'], 
             }
-               
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
-
-    def plot(self, data: dict, result:dict=None, xlim:list=None, fname:str=None, show=True):
-        if result is None:
-            result = self._run(data)
-        p = self.map_data(data | result['popt'])
+    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
+        if results is None:
+            results = self._run(data)
+        p = data | results['popt']
         
         # Not an input parameter but required by forward model
-        if 'BAT' in result['popt']:
-            p['BAT'] = result['popt']['BAT']
+        if 'BAT' in results['popt']:
+            p['BAT'] = results['popt']['BAT']
 
         self._preproc(p)
-        pred = self.forward(p)
+        pred = self._forward.run(p)
 
         if xlim is None: 
             xlim = [pred['tR'][0], pred['tR'][-1]]
@@ -314,8 +309,8 @@ class InverseAortaKidneys(Module):
         plot_data(pred['tS_rk'], pred['S_rk'], pred['tS_rk'][0] + p['tS_rk'], p['S_rk'], ax5, ['cornflowerblue', 'darkblue'])
 
         # Plot concentrations
-        v_b_lk = result['pars']['v_p_lk'] / (1 - result['pars']['H'])
-        v_b_rk = result['pars']['v_p_rk'] / (1 - result['pars']['H'])
+        v_b_lk = results['pars']['v_p_lk'] / (1 - results['pars']['H'])
+        v_b_rk = results['pars']['v_p_rk'] / (1 - results['pars']['H'])
 
         ax2.set_title('Concentration') 
         ax2.set(xlabel='Time (min)', ylabel='Concentration (mM)', xlim=xlim)
@@ -344,17 +339,17 @@ class InverseAortaKidneys(Module):
         else: 
             plt.close(fig)
 
-    def print(self, result, digits=None):
-        print_quantities(result['pars'], digits=digits)
+    def print(self, results, digits=None):
+        print_quantities(results['pars'], digits=digits)
 
-    def save(self, result:dict, filepath:str, subj='subject_id', study='study_id'):
-        save_results(result, filepath, subj, study)
+    def save(self, results:dict, filepath:str, subj='subject_id', study='study_id'):
+        save_results(results, filepath, subj, study)
 
     def load(self, filepath:str):
         return read_results(filepath)
 
-    def plot_pcov(self, result: dict, fname: str = None, show=True, vmin=-0.025, vmax=0.025):
-        plot_pcov(result, fname, show, vmin=vmin, vmax=vmax)
+    def plot_pcov(self, results: dict, fname: str = None, show=True, vmin=-0.025, vmax=0.025):
+        plot_pcov(results, fname, show, vmin=vmin, vmax=vmax)
 
-    def plot_pvar(self, result: dict, fname: str = None, xlim: list = None, show=True):
-        plot_pvar(result, fname, xlim, show)
+    def plot_pvar(self, results: dict, fname: str = None, xlim: list = None, show=True):
+        plot_pvar(s, fname, xlim, show)

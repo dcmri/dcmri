@@ -8,13 +8,13 @@ from dcmri.functions_kinetics.functions_tissue_ls import irf_ls
 from dcmri.modules_signal_to_conc import SignalToConc
 from dcmri.core.sequences import sequence_channels
 
-configs = deepcopy(SignalToConc._options) 
-defaults = deepcopy(SignalToConc._default_state) | {'calibrate': True}
+options = deepcopy(SignalToConc._options) 
+default_state = deepcopy(SignalToConc._default_state) | {'calibrate': True}
 
 class InverseTissueLS(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
 
     _all_inputs = {'tstart', 'TD', 'Nph', 'TA', 'r1', 'PA', 'S0', 'r2s', 'nb', 'tacq', 'S', 'Nk0', 'TE', 'NSR', 'R1b', 'dt', 'TP', 'TE1', 'B1corr', 'FA', 'tS', 'TR', 'TE2', 'iz', 'ci', 'r2'}
     _all_outputs = {'C', 'popt', 'loss', 'tC'}

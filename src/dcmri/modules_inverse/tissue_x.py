@@ -1,5 +1,5 @@
 # +--------------------------------------------------------------------------------------------------+
-# |                              InverseTissueX - all configs (n = 11)                               |
+# |                              InverseTissueX - all options (n = 11)                               |
 # +----------------+--------------------------------------------------------------------+------------+
 # | Key            | Values                                                             | Default    |
 # +----------------+--------------------------------------------------------------------+------------+
@@ -99,32 +99,32 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, update_bounds
 from dcmri.functions_utils.fit import train_brute
-from dcmri.forward.tissue_x import TissueX as ForwardModel
+from dcmri.modules_forward.tissue_x import TissueX as ForwardModel
 from dcmri.functions_kinetics.functions_tissue import dpars_tissue
 from dcmri.modules_signal_to_conc import SignalToConc
 from dcmri.core.sequences import sequence_repetition_time
 
-configs = deepcopy(ForwardModel._options) | {'aif': {'fixed', 'measured'}}
-defaults = deepcopy(ForwardModel._default_state) | {'aif': 'fixed', 'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'aif': {'fixed', 'measured'}}
+default_state = deepcopy(ForwardModel._default_state) | {'aif': 'fixed', 'calibrate': True}
 
 class InverseTissueX(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
 
     _all_inputs = None
     _all_outputs = None
 
     def __init__(self, imap:dict=None, omap:dict=None, **config):
         self._set(config)
-        self.forward = ForwardModel(**self.config)
+        self._forward = ForwardModel(**self.config)
         if self._state['aif'] == 'measured':
             self._sig2conc = SignalToConc(**self.config)
         self.map_io(imap, omap)
 
     def _predict(self, p):
         nt = np.size(p['tS'])
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         return pred['S'][:, :, :nt].reshape(-1)
 
     def _preproc(self, p):
@@ -145,7 +145,7 @@ class InverseTissueX(Module):
             p['c_ar'] = np.interp(t, p['tS_ar'], c_ar) 
 
     def pfree(self):
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         if not self._state['calibrate']:
             pfree |= {'S0'}
@@ -157,7 +157,7 @@ class InverseTissueX(Module):
         p = dpars_tissue(p)
         return p
     
-    def _call(self, p: dict, **kwargs) -> dict: 
+    def _run(self, p: dict, **kwargs) -> dict: 
         self._preproc(p)
 
         # Initialize pfree if needed
@@ -173,7 +173,7 @@ class InverseTissueX(Module):
         return output
 
     def _inputs(self) -> set:
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         if self._state['calibrate']:
             inputs |= {'nb'}
             inputs -= {'Scal', 'iScal'}
@@ -191,12 +191,12 @@ class InverseTissueX(Module):
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self.forward._dummy_data()
+        p |= self._forward._dummy_data()
 
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb': 5,
-            'pfree': self.forward.filter_data({'v_b': (0, 1), 'v_i': (0, 1), 'v_e': (0, 1), 'F_b': (0, 1)}),
+            'pfree': self._forward.filter_data({'v_b': (0, 1), 'v_i': (0, 1), 'v_e': (0, 1), 'F_b': (0, 1)}),
             'tS': pred['tS'],
             'S': pred['S'],
             'tS_ar': pred['tS'],
@@ -248,7 +248,7 @@ class InverseTissueX(Module):
             result = self._run(data)
         p = self.map_data(data | result['popt'])
         self._preproc(p)
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         
         if xlim is None:
             xlim = [pred['tR'][0], pred['tR'][-1]]

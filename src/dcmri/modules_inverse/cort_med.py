@@ -1,5 +1,5 @@
 # +--------------------------------------------------------------------------------------------------+
-# |                              InverseCortMed - all configs (n = 10)                               |
+# |                              InverseCortMed - all options (n = 10)                               |
 # +----------------+--------------------------------------------------------------------+------------+
 # | Key            | Values                                                             | Default    |
 # +----------------+--------------------------------------------------------------------+------------+
@@ -111,28 +111,28 @@ import numpy as np
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, update_bounds
 from dcmri.functions_utils.fit import train_brute
-from dcmri.forward.cort_med import CortMed as ForwardModel
+from dcmri.modules_forward.cort_med import CortMed as ForwardModel
 
-configs = deepcopy(ForwardModel._options) 
-defaults = deepcopy(ForwardModel._default_state) | {'calibrate': True}
+options = deepcopy(ForwardModel._options) 
+default_state = deepcopy(ForwardModel._default_state) | {'calibrate': True}
 
 ROIS = ['kc', 'km']
 
 class InverseCortMed(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
 
     _all_inputs = {'TE2', 'TA', 'TE', 'tS_kc', 'TR', 'v_cd', 'T_gc', 'H', 'c_ar', 'R1_gc', 'v_lh', 'B1corr_kc', 'Scal_kc', 'PA', 'iStrig_kc', 'PSw', 'T_pt', 'R1_vb', 'R1_lh', 'v_vb', 'R1_pt', 'T_lh', 'T_pcv', 'T_dt', 'Nz', 'v_dt', 'NSR_km', 'S0_km', 'T_ar', 'iScal_kc', 'S0_kc', 'iStrig_km', 'Nk0', 'Nph', 'R1_dt', 'tstart', 'v_gc', 'T_cd', 'NSR_kc', 'v_pt', 'pfree', 'FA', 'nb', 'dt', 'field_strength', 'Scal_km', 'me', 'TD', 'S_kc', 'S_km', 'TE1', 'TP', 'iScal_km', 'ffc', 'R1_cd', 'B1corr_km', 'tS_km', 'iz', 'agent', 'F_p_ki', 'E_ki'}
     _all_outputs = {'loss', 'pcov', 'psdev', 'popt'}
 
     def __init__(self, imap:dict=None, omap:dict=None, **config):
         self._set(config)
-        self.forward = ForwardModel(**self.config)
+        self._forward = ForwardModel(**self.config)
         self.map_io(imap, omap)
 
     def _predict(self, p):
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         return tuple([pred[f'S_{roi}'][:, :, :len(p[f'tS_{roi}'])].reshape(-1) for i, roi in enumerate(ROIS)])
 
     def _preproc(self, p):
@@ -148,13 +148,13 @@ class InverseCortMed(Module):
                 p[f'iScal_{roi}'] = np.arange(p['nb'])
 
     def _pfree(self):
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         if not self._state['calibrate']:
             pfree |= {f'S0_{roi}' for roi in ROIS}
         return {p: Qty(p).bounds for p in pfree}
     
-    def _call(self, p: dict=None, **kwargs) -> dict:
+    def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p) 
 
         # Initialize pfree if needed
@@ -170,7 +170,7 @@ class InverseCortMed(Module):
         return output
 
     def _inputs(self) -> set:
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         inputs |= {'pfree'}
         for roi in ROIS:
             inputs |= {f'tS_{roi}', f'S_{roi}'}
@@ -189,10 +189,10 @@ class InverseCortMed(Module):
 
         p |= {
             'nb': 5,
-            'pfree': self.forward.filter_data({'F_p_ki': (0, 1), 'E_ki': (0, 1)}),
+            'pfree': self._forward.filter_data({'F_p_ki': (0, 1), 'E_ki': (0, 1)}),
         }
-        p |= self.forward._dummy_data()
-        pred = self.forward(p)
+        p |= self._forward._dummy_data()
+        pred = self._forward.run(p)
         for roi in ROIS:
             p |= {
                 f'tS_{roi}': pred[f'tS_{roi}'],
@@ -205,7 +205,7 @@ class InverseCortMed(Module):
             result = self._run(data)
         p = self.map_data(data | result['popt'])
         self._preproc(p)
-        pred = self.forward(p)
+        pred = self._forward.run(p)
 
         if xlim is None: 
             xlim = [pred['tR'][0], pred['tR'][-1]]

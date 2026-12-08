@@ -1,5 +1,5 @@
 # +--------------------------------------------------------------------------------------------------+
-# |                               InverseKidney - all configs (n = 11)                               |
+# |                               InverseKidney - all options (n = 11)                               |
 # +----------------+--------------------------------------------------------------------+------------+
 # | Key            | Values                                                             | Default    |
 # +----------------+--------------------------------------------------------------------+------------+
@@ -94,18 +94,18 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, update_bounds
 from dcmri.functions_utils.fit import train_brute
-from dcmri.forward.kidney import Kidney as ForwardModel
+from dcmri.modules_forward.kidney import Kidney as ForwardModel
 from dcmri.functions_kinetics.functions_kidney import dpars_kidney
 from dcmri.modules_signal_to_conc import SignalToConc
 from dcmri.core.sequences import sequence_repetition_time
 
-configs = deepcopy(ForwardModel._options) | {'aif': {'fixed', 'measured'}}
-defaults = deepcopy(ForwardModel._default_state) | {'aif': 'fixed', 'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'aif': {'fixed', 'measured'}}
+default_state = deepcopy(ForwardModel._default_state) | {'aif': 'fixed', 'calibrate': True}
 
 class InverseKidney(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
     quantities = {
         'T_ar': {'init': 0, 'bounds': (0.0, 10), 'name': 'arterial mean transit time', 'unit': 'sec', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
@@ -115,13 +115,13 @@ class InverseKidney(Module):
 
     def __init__(self, imap:dict=None, omap:dict=None, **config):
         self._set(config)
-        self.forward = ForwardModel(**self.config)
+        self._forward = ForwardModel(**self.config)
         if self._state['aif'] == 'measured':
             self._sig2conc = SignalToConc(**self.config)
         self.map_io(imap, omap)
 
     def _predict(self, p):
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         return pred['S_ki'][:, :, :len(p['tS_ki'])].reshape(-1)
 
     def _preproc(self, p):
@@ -142,7 +142,7 @@ class InverseKidney(Module):
             p['c_ar'] = np.interp(t, p['tS_ar'], c_ar)            
 
     def pfree(self):
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         if not self._state['calibrate']:
             pfree |= {'S0_ki'}
@@ -154,7 +154,7 @@ class InverseKidney(Module):
         p = dpars_kidney(p, kinetics=self._state['kinetics'])
         return p
 
-    def _call(self, p: dict=None, **kwargs) -> dict:
+    def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p)
 
         # Initialize pfree if needed
@@ -171,7 +171,7 @@ class InverseKidney(Module):
         return output
 
     def _inputs(self) -> set:
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         if self._state['calibrate']:
             inputs |= {'nb'}
             inputs -= {'Scal_ki', 'iScal_ki'}
@@ -189,12 +189,12 @@ class InverseKidney(Module):
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self.forward._dummy_data()
+        p |= self._forward._dummy_data()
 
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb': 5,
-            'pfree': self.forward.filter_data({'FF': (0, 1), 'F_u': (0, 1)}),
+            'pfree': self._forward.filter_data({'FF': (0, 1), 'F_u': (0, 1)}),
             'tS_ki': pred['tS_ki'],
             'S_ki': pred['S_ki'],
             'tS_ar': pred['tS_ki'],
@@ -204,9 +204,9 @@ class InverseKidney(Module):
 
     # def plot(self, data:dict, results:dict=None, xlim:list=None, fname:str=None, show=True):
     #     p = data if results is None else data | results['popt']
-    #     p = self.forward.map_data(p) | self.map_data(p)
+    #     p = self._forward.map_data(p) | self.map_data(p)
     #     self._preproc(p)
-    #     pred = self.forward(p)
+    #     pred = self._forward.run(p)
 
     def plot(self, data: dict, result:dict=None, xlim:list=None, fname:str=None, show=True):
         if result is None:
@@ -214,7 +214,7 @@ class InverseKidney(Module):
         p = self.map_data(data | result['popt'])
 
         self._preproc(p)
-        pred = self.forward(p)
+        pred = self._forward.run(p)
 
         if xlim is None:
             xlim = [pred['tR_ki'][0], pred['tR_ki'][-1]]

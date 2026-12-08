@@ -148,22 +148,22 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.forward.aorta_liver_drug import AortaLiverDrug as ForwardModel
+from dcmri.modules_forward.aorta_liver_drug import AortaLiverDrug as ForwardModel
 from dcmri.functions_kinetics.functions_liver import dpars_liver
-from dcmri.inverse.functions import estimate_bat
+from dcmri.functions_inverse import estimate_bat
 
-configs = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
-defaults = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
+default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
 
-configs['bolus'].discard('dual') # Only meaningful for split protocols
+options['bolus'].discard('dual') # Only meaningful for split protocols
 
 ROIS = ['ao', 'li']
 SCANS = [1, 2]
 
 class InverseAortaLiverDrug(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
 
     quantities = {
         'kd': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'drug effect on tissue transfer rate', 'unit': 'mL/sec/cm3', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
@@ -179,7 +179,7 @@ class InverseAortaLiverDrug(Module):
         self.map_io(imap, omap)
 
     def _predict(self, p):
-        pred = self._forward(p)
+        pred = self._forward.run(p)
         return ( 
             pred['S_1_ao'][:, :, :len(p['tS_1_ao'])].reshape(-1), 
             pred['S_2_ao'][:, :, :len(p['tS_2_ao'])].reshape(-1), 
@@ -260,7 +260,7 @@ class InverseAortaLiverDrug(Module):
         
         return p_common | p_1 | p_2 | p_bat | p_eff
 
-    def _call(self, p: dict=None, **kwargs) -> dict:
+    def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p)
 
         # Estimate BAT if needed
@@ -308,7 +308,7 @@ class InverseAortaLiverDrug(Module):
 
         pfree = {'CO': (10, 300), 'BAT_1': (-60, 60), 'BAT_2': (-60, 60)}
 
-        pred = self._forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb': 5,
             'pfree': self._forward.filter_data(pfree),
@@ -335,7 +335,7 @@ class InverseAortaLiverDrug(Module):
                     p[bat] = result['popt'][bat]
 
         self._preproc(p)
-        pred = self._forward(p)
+        pred = self._forward.run(p)
         
         fig, ((ax1, ax2, ax3, ax4), (ax5, ax6, ax7, ax8)) = plt.subplots(2, 4, figsize=(20, 8))
         fig.subplots_adjust(wspace=0.3)

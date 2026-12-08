@@ -204,20 +204,20 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.forward.aorta_liver_split_drug import AortaLiverSplitDrug as ForwardModel
+from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug as ForwardModel
 from dcmri.functions_kinetics.functions_liver import dpars_liver
-from dcmri.inverse.functions import estimate_bat
+from dcmri.functions_inverse import estimate_bat
 
-configs = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}
-defaults = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}
+default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
 
 ROIS = ['ao', 'li']
 SCANS = [1, 2, 3, 4]
 
 class InverseAortaLiverSplitDrug(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
 
     quantities = {
         'kd': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'drug effect on tissue transfer rate', 'unit': 'mL/sec/cm3', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
@@ -230,11 +230,11 @@ class InverseAortaLiverSplitDrug(Module):
 
     def __init__(self, imap:dict=None, omap:dict=None, **config):
         self._set(config)
-        self.forward = ForwardModel(**self.config)
+        self._forward = ForwardModel(**self.config)
         self.map_io(imap, omap)
 
     def _predict(self, p):
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         return (
             pred['S_1_ao'][:, :, :len(p['tS_1_ao'])].reshape(-1), 
             pred['S_2_ao'][:, :, :len(p['tS_2_ao'])].reshape(-1), 
@@ -277,7 +277,7 @@ class InverseAortaLiverSplitDrug(Module):
                         p[f'S_{scan}_{roi}'] = p[f'S_{scan}_{roi}'][:, :, p[f'iStrig_{scan}_{roi}']]     
 
     def _pfree(self):
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         if self._state['bolus'] in ['single', 'double']:
             pfree |= {'BAT_1', 'BAT_2'}
@@ -325,7 +325,7 @@ class InverseAortaLiverSplitDrug(Module):
 
         # Add descriptives
         p_desc = {}
-        pred = self.forward(data)
+        pred = self._forward.run(data)
 
         if self._state['bolus'] in ['single', 'double']:
             bat_1, bat_3 = data['BAT_1'], data['BAT_2']
@@ -346,7 +346,7 @@ class InverseAortaLiverSplitDrug(Module):
 
         return p_common | p_1 | p_2 | p_bat | p_eff | popt | p_desc
 
-    def _call(self, p: dict=None, **kwargs) -> dict:
+    def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p) 
 
         # Estimate BAT if needed
@@ -413,7 +413,7 @@ class InverseAortaLiverSplitDrug(Module):
         return output
 
     def _inputs(self) -> set:
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         inputs |= {'pfree'}
         for roi in ROIS:
             for scan in SCANS:
@@ -444,13 +444,13 @@ class InverseAortaLiverSplitDrug(Module):
         }
 
         p = self._default_data()
-        p |= self.forward._dummy_data()
+        p |= self._forward._dummy_data()
 
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb_1': 5,
             'nb_2': 5,
-            'pfree': self.forward.filter_data(pfree),
+            'pfree': self._forward.filter_data(pfree),
         }
         for roi in ROIS:  
             for scan in SCANS:      
@@ -480,7 +480,7 @@ class InverseAortaLiverSplitDrug(Module):
                     p[bat] = result['popt'][bat]
 
         self._preproc(p)
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         
         fig, ((ax1, ax2, ax3, ax4), (ax5, ax6, ax7, ax8)) = plt.subplots(2, 4, figsize=(20, 8))
         fig.subplots_adjust(wspace=0.3)

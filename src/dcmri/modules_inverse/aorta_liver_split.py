@@ -136,20 +136,20 @@ import numpy as np
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.forward.aorta_liver_split import AortaLiverSplit as ForwardModel
+from dcmri.modules_forward.aorta_liver_split import AortaLiverSplit as ForwardModel
 from dcmri.functions_kinetics.functions_liver import dpars_liver
-from dcmri.inverse.functions import estimate_bat
+from dcmri.functions_inverse import estimate_bat
 
-configs = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}
-defaults = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}
+default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
 
 ROIS = ['ao', 'li']
 SCANS = [1, 2]
 
 class InverseAortaLiverSplit(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
 
     _all_inputs = {'FA_1', 'dose_2', 'B1corr_2_ao', 'R1_e', 'iStrig_2_li', 'Ei_li', 'agent', 'nb_1', 'dt', 'Nz_2', 'R1_li', 'TE1_2', 'ffa', 'field_strength', 'PSw', 'tS_2_ao', 'S_2_ao', 'TE2_1', 'FA_2', 'TF', 'iStrig_1_ao', 'v_e', 'iStrig_2_ao', 'TP_1', 'vol_ao', 'S0_1_ao', 'v_e_li', 'Ef_li', 'T_b_or', 'B1corr_2_li', 'TD_2', 'kf_e2h', 'TR_1', 'Nk0_2', 'SA_2', 'TA_2', 'E_ki', 'S0_1_li', 'Nph_1', 'B1corr_1_li', 'nb_2', 'TE2_2', 'BAT_2', 'k_e2h', 'S_2_li', 'me', 'rate_1', 'T_h', 'TE1_1', 'rate_2', 'TR_2', 'dose_1', 'NSR_1_li', 'S0_2_li', 'BAT_1', 'NSR_2_ao', 'PA_1', 'bdel', 'CO', 'R1_h', 'Ti_h', 'ki_e2h', 'B1corr_1_ao', 'iStrig_1_li', 'v_li', 'tS_1_ao', 'SA_1', 'tS_2_li', 'iz_1', 'TP_2', 'D_hl', 'T_e_or', 'TA_1', 'Nph_2', 'T_lag', 'D_lag', 'T_gu', 'NSR_2_li', 'T_hl', 'NSR_1_ao', 'S_1_li', 'E_li', 'rate', 'iz_2', 'dose_tolerance', 'T_la', 'weight', 'fCO_li', 'BAT', 'dose', 'tS_1_li', 'v_h', 'TD_1', 'S_1_ao', 'vol_li', 'pfree', 'TE_1', 'S0_2_ao', 'PA_2', 'R1_b', 'Tf_h', 'TE_2', 'Nk0_1', 'Nz_1', 'E_or', 'H'}
     _all_outputs = {'popt', 'psdev', 'pcov', 'loss', 'pars'}
@@ -164,7 +164,7 @@ class InverseAortaLiverSplit(Module):
         self.map_io(imap, omap)
 
     def _predict(self, p):
-        pred = self._forward(p)
+        pred = self._forward.run(p)
         return (
             pred['S_1_ao'][:, :, :len(p['tS_1_ao'])].reshape(-1), 
             pred['S_2_ao'][:, :, :len(p['tS_2_ao'])].reshape(-1), 
@@ -218,7 +218,7 @@ class InverseAortaLiverSplit(Module):
         p_bat = {k: v for k, v in data.items() if Qty(k).name == 'BAT'}
         return p | p_bat
     
-    def _call(self, p: dict=None, **kwargs) -> dict:
+    def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p)
 
         # Estimate BAT if needed
@@ -297,7 +297,7 @@ class InverseAortaLiverSplit(Module):
         p = self._default_data()
         p |= self._forward._dummy_data()
 
-        pred = self._forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb_1': 5,
             'nb_2': 5,
@@ -324,7 +324,7 @@ class InverseAortaLiverSplit(Module):
                     p[bat] = result['popt'][bat]
 
         self._preproc(p)
-        pred = self._forward(p)
+        pred = self._forward.run(p)
 
         fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(10, 8))
         fig.subplots_adjust(wspace=0.3)

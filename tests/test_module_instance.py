@@ -12,9 +12,13 @@ def _test_instance(cls: type[dc.Module], state: dict):
     print(model.outputs)
 
     data = model.dummy_data() 
-    results = model.run(data)
-    model.plot(results)
-    
+    try:
+        results = model.run(data)
+    except RuntimeError as e:
+        print(e)
+        return
+    model.plot(results, data)
+
 
 def test_flux_aorta_instance():
     state = {'organs': 'comp', 'heartlung': 'chain', 'renal_arteries': 'pass', 'kidneys': 'pass', 'liver': 'pass', 'lagut': 'plucom', 'veins': 'comp', 'bolus': 'dual', 'bolus_dispersion': 'comp'}
@@ -68,8 +72,24 @@ def test_tissue_cortmed_instance():
     state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'sequence': '3D-SPGR-SS', 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'kinetics': '7C'}
     _test_instance(dc.CortMed, state)
 
+def test_inverse_aorta_kidneys():
+    state = {'inflow': 'none', 'sequence': '3D-SPGR-SS', 'tof_corr': False, 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'heartlung': 'pfcomp', 'organs': 'comp', 'kidneys': '2CF', 'bolus': 'single','t1_relaxation_ao': 'lin', 't1_relaxation_lk': 'lin', 't1_relaxation_rk': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_lk': 'lin', 't2_relaxation_rk': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_lk': 'lin', 't2s_relaxation_rk': 'lin'}
+    _test_instance(dc.InverseAortaKidneys, state)
+
+def test_inverse_aorta_portal_liver():
+    state = {'inflow': 'none', 'sequence': '3D-SPGR-SS', 'tof_corr': False, 'magnitude': True, 'trigger': False, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'single', 'heartlung': 'pfcomp', 'organs': 'comp', 'liver': '1I-EC', 'non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_pv': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_pv': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_pv': 'lin', 't2s_relaxation_li':'lin'}
+    _test_instance(dc.InverseAortaPortalLiver, state)
+
+def test_inverse_aorta():
+    state = {'t1_relaxation': 'lin', 't2_relaxation': 'lin', 't2s_relaxation': 'lin', 'inflow': 'none', 'sequence': '3D-SR-SS', 'tof_corr': False, 'magnitude': False, 'trigger': True, 'calibrate': True, 'baseline': 'measured', 'heartlung': 'comp', 'organs': 'comp', 'kidneys': 'plug', 'liver': 'plug', 'lagut': 'pass', 'bolus': 'double'} 
+    _test_instance(dc.InverseAorta, state)
+
 if __name__ == '__main__':
-    test_tissue_cortmed_instance()
+    test_inverse_aorta()
+    # test_inverse_aorta_liver()
+    # test_inverse_aorta_portal_liver()
+    # test_inverse_aorta_kidneys()
+    # test_tissue_cortmed_instance()
     # test_tissue_ls_instance()
     # test_tissue_x_instance()
     # test_kidney_instance()

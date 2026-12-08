@@ -181,12 +181,12 @@ class Module:
         """Run the module.
 
         The external data are translated to internal input names, missing
-        inputs are filled with their default values, ``_call`` is
+        inputs are filled with their default values, ``_run`` is
         executed, and the results are translated back to external names.
 
         Args:
             data (dict, optional): Input data, keyed by external name.
-            **kwargs: Passed on to ``_call``.
+            **kwargs: Passed on to ``_run``.
 
         Returns:
             dict: The outputs, keyed by external name.
@@ -256,7 +256,7 @@ class Module:
 
         Args:
             results (dict): Results keyed by internal output name, as
-                returned by ``_call``.
+                returned by ``_run``.
 
         Returns:
             dict: The outputs of this module keyed by external name.

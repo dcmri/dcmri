@@ -1,5 +1,5 @@
 # +--------------------------------------------------------------------------------------------------+
-# |                             InverseAortaLiver - all configs (n = 20)                             |
+# |                             InverseAortaLiver - all options (n = 20)                             |
 # +-------------------+-----------------------------------------------------------------+------------+
 # | Key               | Values                                                          | Default    |
 # +-------------------+-----------------------------------------------------------------+------------+
@@ -35,34 +35,31 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
-from dcmri.core.quantity import Qty, update_bounds
+from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.forward.aorta_liver import AortaLiver
 from dcmri.functions_kinetics.functions_liver import dpars_liver
-from dcmri.inverse.functions import estimate_bat
+from dcmri.functions_inverse import estimate_bat
+from dcmri.modules_forward.aorta_liver import AortaLiver as ForwardModel
 
-configs = deepcopy(AortaLiver._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
-defaults = deepcopy(AortaLiver._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
+options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
+default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
 
-configs['bolus'].discard('dual') # Only meaningful for split protocols
+options['bolus'].discard('dual') # Only meaningful for split protocols
 
 ROIS = ['ao', 'li']
 
 class InverseAortaLiver(Module):
+    _options = options
+    _default_state = default_state
 
-    configs = configs
-    defaults = defaults
+    def _init(self):
+        self._forward = ForwardModel()
 
-    _all_inputs = {'E_li', 'dose_1', 'TP', 'Ei_li', 'field_strength', 'me', 'B1corr_ao', 'ffa', 'tS_li', 'T_lag', 'D_lag', 'T_gu', 'dt', 'TR', 'tS_ao', 'vol_ao', 'kf_e2h', 'rate', 'TD', 'TA', 'dose', 'CO', 'R1_b', 'ki_e2h', 'PA', 'Tf_h', 'T_h', 'S_ao', 'S0_ao', 'S_li', 'v_e_li', 'Ti_h', 'TE2', 'D_hl', 'GFR', 'R1_li', 'bdel', 'S0_li', 'iStrig_ao', 'Nk0', 'pfree', 'R1_h', 'NSR_li', 'E_or', 'SA', 'v_h', 'R1_e', 'T_b_or', 'rate_1', 'iz', 'T_hl', 'T_la', 'Ef_li', 'agent', 'T_e_or', 'Nph', 'vol_li', 'fCO_li', 'FA', 'Nz', 'iStrig_li', 'weight', 'PSw', 'dose_tolerance', 'B1corr_li', 'nb', 'BAT', 'NSR_ao', 'v_li', 'rate_2', 'H', 'dose_2', 'k_e2h', 'TE', 'TE1', 'TF'}
-    _all_outputs = {'pars', 'loss', 'pcov', 'psdev', 'popt'}
-
-    def __init__(self, imap:dict=None, omap:dict=None, **config):
-        self._set(config)
-        self.forward = AortaLiver(**self.config)
-        self.map_io(imap, omap)
+    def _set(self, state:dict=None):
+        self._forward.set(state)
 
     def _predict(self, p):
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         return tuple([pred[f'S_{roi}'][:, :, :len(p[f'tS_{roi}'])].reshape(-1) for roi in ROIS])
 
     def _preproc(self, p):
@@ -91,7 +88,7 @@ class InverseAortaLiver(Module):
                     p[f'S_{roi}'] = p[f'S_{roi}'][:, :, p[f'iStrig_{roi}']] 
 
     def _pfree(self):
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         pfree |= {'BAT'}
         if not self._state['calibrate']:
@@ -108,7 +105,7 @@ class InverseAortaLiver(Module):
 
         return p | p_bat
 
-    def _call(self, p: dict=None, **kwargs) -> dict:  
+    def _run(self, p: dict=None, **kwargs) -> dict:  
         self._preproc(p)
 
         # Estimate BAT if needed
@@ -119,7 +116,7 @@ class InverseAortaLiver(Module):
         if p['pfree'] is None:
             p['pfree'] = self._pfree() 
         else:
-            p['pfree'] = self.map_data(p['pfree'], all=False, include={'BAT'})
+            p['pfree'] = p['pfree'] | {'BAT': Qty('BAT').bounds}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
@@ -130,7 +127,7 @@ class InverseAortaLiver(Module):
         return output
 
     def _inputs(self) -> set:
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         inputs |= {'pfree'}
         for roi in ROIS:
             inputs |= {f'tS_{roi}', f'S_{roi}'}
@@ -145,36 +142,39 @@ class InverseAortaLiver(Module):
     
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+
+    def _default_data(self):
+        return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self.forward._dummy_data()
+        p |= self._forward._dummy_data()
 
         pfree = {'CO': (10, 300), 'BAT': (-60, 60)}
 
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb': 5,
-            'pfree': self.forward.filter_data(pfree),
+            'pfree': {k: v for k, v in pfree.items() if k in self._inputs()},
         }
         for roi in ROIS:        
             p |= {
                 f'tS_{roi}': pred[f'tS_{roi}'],
                 f'S_{roi}': pred[f'S_{roi}'], 
             }
-        return self.input_data(p, data)
+        return p if data is None else p | data
 
-    def plot(self, data: dict, result:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
-        if result is None:
-            result = self._run(data)
-        p = self.map_data(data | result['pars'])
+    def plot(self, results:dict=None, data: dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
+        if results is None:
+            results = self._run(data)
+        p = data | results['pars']
         
         # Not an input parameter but required by forward model
-        if 'BAT' in result['popt']:
-            p['BAT'] = result['popt']['BAT']
+        if 'BAT' in results['popt']:
+            p['BAT'] = results['popt']['BAT']
 
         self._preproc(p)
-        pred = self.forward(p)
+        pred = self._forward.run(p)
 
         if xlim is None: 
             xlim = [pred['tR'][0], pred['tR'][-1]]

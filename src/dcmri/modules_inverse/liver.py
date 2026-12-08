@@ -6,27 +6,27 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, update_bounds
 from dcmri.functions_utils.fit import train_brute
-from dcmri.forward.liver import Liver as ForwardModel
+from dcmri.modules_forward.liver import Liver as ForwardModel
 from dcmri.functions_kinetics.functions_liver import dpars_liver
 
-configs = deepcopy(ForwardModel._options) 
-defaults = deepcopy(ForwardModel._default_state) | {'calibrate': True}
+options = deepcopy(ForwardModel._options) 
+default_state = deepcopy(ForwardModel._default_state) | {'calibrate': True}
 
 class InverseLiver(Module):
 
-    configs = configs
-    defaults = defaults
+    options = options
+    default_state = default_state
 
     _all_inputs = {'tmax', 'BAT', 'duration', 'tS_li', 'PA', 'iz', 'v_li', 'T_h', 'kf_e2h', 'Tf_h', 'TA', 'field_strength', 'S0_li', 'v_e_li', 'TE1', 'nb', 'B1corr_li', 'Nph', 'TD', 'R1_li', 'v_h', 'TE2', 'k_e2h', 'Nz', 'pfree', 'Ti_h', 'tstart', 'TE', 'TP', 'E_li', 'R1_e', 'TR', 'FA', 'ffa', 'Ef_li', 'S_li', 'Nk0', 'F_b_li', 'ki_e2h', 'iStrig_li', 'PSw', 'dt', 'R1_h', 'ci_li', 'Ei_li', 'agent', 'F_p_li', 'me', 'NSR_li'}
     _all_outputs = {'pars', 'popt', 'loss', 'psdev', 'pcov'}
 
     def __init__(self, imap:dict=None, omap:dict=None, **config):
         self._set(config)
-        self.forward = ForwardModel(**self.config)
+        self._forward = ForwardModel(**self.config)
         self.map_io(imap, omap)
 
     def _predict(self, p):
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         return pred['S_li'][:, :, :len(p['tS_li'])].reshape(-1)
 
     def _preproc(self, p):
@@ -40,7 +40,7 @@ class InverseLiver(Module):
             p['iScal_li'] = np.arange(p['nb'])
 
     def _pfree(self):
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         if not self._state['calibrate']:
             pfree |= {'S0_li'}
@@ -52,7 +52,7 @@ class InverseLiver(Module):
         p = dpars_liver(p, kinetics=self._state['kinetics'])
         return p | popt
 
-    def _call(self, p: dict=None, **kwargs) -> dict:
+    def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p)
 
         # Initialize pfree if needed
@@ -70,7 +70,7 @@ class InverseLiver(Module):
         return output
 
     def _inputs(self) -> set:
-        inputs = self.forward.inputs
+        inputs = self._forward.inputs
         if self._state['calibrate']:
             inputs |= {'nb'}
             inputs -= {'Scal_li', 'iScal_li'}
@@ -82,12 +82,12 @@ class InverseLiver(Module):
     
     def _dummy_data(self, data: dict=None): 
         p = self._default_data()
-        p |= self.forward._dummy_data()
+        p |= self._forward._dummy_data()
 
-        pred = self.forward(p)
+        pred = self._forward.run(p)
         p |= {
             'nb': 5,
-            'pfree': self.forward.filter_data({'v_e_li': (0, 1), 'F_p_li': (0, 1)}),
+            'pfree': self._forward.filter_data({'v_e_li': (0, 1), 'F_p_li': (0, 1)}),
             'tS_li': pred['tS_li'],
             'S_li': pred['S_li'],
         }
@@ -99,7 +99,7 @@ class InverseLiver(Module):
         p = self.map_data(data | result['pars'])
         
         self._preproc(p)
-        pred = self.forward(p)
+        pred = self._forward.run(p)
 
         xlim = xlim or [np.amin(pred['tR_li']), np.amax(pred['tR_li'])]
         fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(12, 5))

@@ -109,9 +109,9 @@ def dpars_liver(p, kinetics=None) -> dict:
         p['K_e2h'] = _div(p['k_e2h'], p['v_e_li'])
         p['K_h2b'] = _div(1, p['T_h'])
 
-    if kinetics in ['1I-ICK', '1I-ICK-U']:
-        p['Ei_li'] = _div(p['ki_e2h'], p['ki_e2h'] + p['F_p_li'])
-        p['Ef_li'] = _div(p['kf_e2h'], p['kf_e2h'] + p['F_p_li'])
+    # if kinetics in ['1I-ICK', '1I-ICK-U']:
+    #     p['Ei_li'] = _div(p['ki_e2h'], p['ki_e2h'] + p['F_p_li'])
+    #     p['Ef_li'] = _div(p['kf_e2h'], p['kf_e2h'] + p['F_p_li'])
 
     if kinetics in ['1I-IC', '2I-IC']:
         p['Ktrans_li'] = p['E_li'] * p['F_p_li']

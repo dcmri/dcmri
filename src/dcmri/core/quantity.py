@@ -304,7 +304,7 @@ def all_compartments():
     return dict(COMPS)
 
 
-def update_bounds(free, quantities:dict=None, value:dict=None, all=True):
+def update_bounds(free:dict, quantities:dict=None, value:dict=None, all=True):
     
     # --- 2. Boundary Validation ---
     lexicon = QUANTITIES
