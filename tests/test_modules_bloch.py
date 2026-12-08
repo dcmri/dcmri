@@ -72,7 +72,8 @@ def test_mzprep_function():
     result = mz.run(data)
 
     plt.plot(result['tMz'].flatten(), result['Mz'].flatten())
-    plt.show()
+    plt.close()
+    # plt.show()
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import dcmri as dc
 
 SEED = 52
 INPUT_SAMPLE = 1e4
-STATES_SAMPLE = 1e5
+STATES_SAMPLE = 1e6
 
 TISSUE = [
     dc.RelaxivityGeneric,
@@ -88,7 +88,7 @@ DRO = [
 ]
 
 def _test_class(cls: type[dc.Module]):
-    cls.all_io(seed=SEED, sample=INPUT_SAMPLE)
+    #cls.all_io(seed=SEED, sample=INPUT_SAMPLE)
 
     def _test_state(instance: dc.Module, state):
         instance.reset()

@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.interpolate import interp1d
 
-from dcmri.functions_bloch import mz
+from dcmri.functions_bloch import mz, mz_vectorized
 from dcmri.core import sequences
 
 
@@ -331,7 +331,7 @@ def Mz_dyn_ss_pr_spgr(tR1:np.ndarray, R1:np.ndarray, v, Kw, j:np.ndarray, me, FA
     j_pulses = j_pulses.reshape((n_comps, n_periods, n_pulses_per_period))
         
     # Compute Mz at the start of each period
-    Mz0 = functions_mz_vectorized.Mz_ss_pr_spgr_vectorized(R1_pulses[:, :, 0], v, Kw, j_pulses[:, :, 0], me, FA, TR, Nph, TP, TD, PA)
+    Mz0 = mz_vectorized.Mz_ss_pr_spgr_vectorized(R1_pulses[:, :, 0], v, Kw, j_pulses[:, :, 0], me, FA, TR, Nph, TP, TD, PA)
 
     # Compute Mz at all aother pulses
     Mz = np.zeros((n_comps, n_periods, n_pulses_per_period))
@@ -415,7 +415,7 @@ def Mz_dyn_ss_spgr(tR1:np.ndarray, R1:np.ndarray, v, Kw, j:np.ndarray, me, FA, T
     R1_pulses, j_pulses = _interpolate_inputs(t_pulses, tR1, R1, tj, j)
 
     # Compute
-    Mz = functions_mz_vectorized.Mz_ss_spgr_vectorized(R1_pulses, v, Kw, j_pulses, me, FA, TR)
+    Mz = mz_vectorized.Mz_ss_spgr_vectorized(R1_pulses, v, Kw, j_pulses, me, FA, TR)
 
     # Reshape
     t_pulses = t_pulses.reshape((n_periods, n_pulses_per_period))
@@ -556,7 +556,7 @@ def Mz_dyn_ss_spgri(tR1:np.ndarray, R1:np.ndarray, v, Kw, j:np.ndarray, me, FA, 
     R1_pulses, j_pulses = _interpolate_inputs(t_pulses, tR1, R1, tj, j)
 
     # Compute Mz
-    Mz = functions_mz_vectorized.Mz_ss_spgri_vectorized(R1_pulses, v, Kw, j_pulses, me, FA, TR, TF, SA)
+    Mz = mz_vectorized.Mz_ss_spgri_vectorized(R1_pulses, v, Kw, j_pulses, me, FA, TR, TF, SA)
     
     # Reshape
     Mz = Mz.reshape((n_comps, n_periods, n_pulses_per_period))
@@ -712,7 +712,7 @@ def Mz_dyn_ss(tR1:np.ndarray, R1:np.ndarray, v, Kw, j:np.ndarray, me, pulses_per
     j_pulses = j_pulses.reshape((n_comps, n_periods, n_pulses_per_period))
 
     # Compute Mz at the start of each period
-    Mz0 = functions_mz_vectorized.Mz_ss_vectorized(R1_pulses[:, :, 0], v, Kw, j_pulses[:, :, 0], me, pulses_per_period)
+    Mz0 = mz_vectorized.Mz_ss_vectorized(R1_pulses[:, :, 0], v, Kw, j_pulses[:, :, 0], me, pulses_per_period)
         
     # Compute Mz before each pulse
     Mz = np.zeros((n_comps, n_periods, n_pulses_per_period))
