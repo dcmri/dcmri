@@ -403,7 +403,7 @@ def T2(field_strength=3.0, tissue='gray matter', force=False) -> float:
     if field_strength in VAL['blood']:
         return VAL['blood'][field_strength]
 
-    raise ValueError(f"No blood T2 values for field strength {field_strength}")
+    raise ValueError(f'No T2 values for {tissue} at {field_strength} T.')
 
 
 def T2s(field_strength=3.0, tissue='gray matter', force=False) -> float:

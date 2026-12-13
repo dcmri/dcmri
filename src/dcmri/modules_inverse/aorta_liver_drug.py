@@ -216,16 +216,16 @@ class InverseAortaLiverDrug(Module):
 
     def _pfree(self):
         inputs = self._forward.inputs
-        pfree = {p for p in inputs if Qty(p).group=='physiological'}
+        pfree = {p for p in inputs if Qty(p, quantities=self.quantities).group=='physiological'}
         pfree |= {'BAT_1', 'BAT_2'}
         if not self._state['calibrate']:
             pfree |= {'S0_1_ao', 'S0_1_li', 'S0_2_ao', 'S0_2_li'}
         pfree -= {'H', 'v_li'}
-        return {p: Qty(p).bounds for p in pfree}
+        return {p: Qty(p, quantities=self.quantities).bounds for p in pfree}
     
 
     def _pder(self, data:dict):
-        p = {k: v for k, v in data.items() if Qty(k).group in ['physiological', 'whole-body']}
+        p = {k: v for k, v in data.items() if Qty(k, quantities=self.quantities).group in ['physiological', 'whole-body']}
 
         p_common = {k: v for k, v in p.items() if Qty(k).index is None}
 
@@ -253,7 +253,7 @@ class InverseAortaLiverDrug(Module):
             p_eff['ke_h2b'] = (p_2['k_2_h2b'] - p_1['k_1_h2b']) / p_1['k_1_h2b']
 
         # Add BAT
-        p_bat = {k: v for k, v in data.items() if Qty(k).name == 'BAT'}
+        p_bat = {k: v for k, v in data.items() if Qty(k, quantities=self.quantities).name == 'BAT'}
         
         return p_common | p_1 | p_2 | p_bat | p_eff
 
@@ -269,7 +269,7 @@ class InverseAortaLiverDrug(Module):
         if p['pfree'] is None:
             p['pfree'] = self._pfree() 
         else:
-            p['pfree'] |= {k: Qty(k).bounds for k in {'BAT_1', 'BAT_2'}}
+            p['pfree'] |= {k: Qty(k, quantities=self.quantities).bounds for k in {'BAT_1', 'BAT_2'}}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
@@ -299,11 +299,11 @@ class InverseAortaLiverDrug(Module):
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
         p |= self._forward.dummy_data()
 
         pfree = {'CO': (10, 300), 'BAT_1': (-60, 60), 'BAT_2': (-60, 60)}
@@ -323,9 +323,7 @@ class InverseAortaLiverDrug(Module):
         return p if data is None else p | data
 
 
-    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
-        if results is None:
-            results = self._run(data)
+    def _plot(self, data: dict=None, results:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
         p = data | results['pars']
 
         # Not an input parameter but required by forward model

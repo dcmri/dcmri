@@ -224,11 +224,11 @@ class SignalToConc(Module):
         results = {'C': conc}
         return results
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nt=5):
-        data = self._default_data()
+        data = self._data()
         n_channels = sequence_channels(self._state['sequence'])
         components = 1
         S = np.ones((n_channels, components, nt))

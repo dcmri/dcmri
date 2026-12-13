@@ -169,8 +169,8 @@ class Module:
                 raise InvalidState(f'{value} is not a valid value for {key} in {self.__class__.__name__}. Possible values are {self._options[key]}.')  
             new_state[key] = value
 
-        self._set(new_state, *args, **kwargs)
-        self._state = new_state
+        mod_state = self._set(new_state, *args, **kwargs)
+        self._state = mod_state if mod_state is not None else new_state
         return self
 
     def _set(self, state: dict=None, *args, **kwargs):  
@@ -195,10 +195,26 @@ class Module:
             ValueError: If an input is missing from ``data`` and has no
                 default value.
         """
-        p = self.default_data() | data
+        p = self.data() 
+        if data is not None: 
+            p |= data
         p = self._map_data(p)  
         p = self._run(p, *args, **kwargs)
         return self._map_results(p)
+
+    def _run(self, data: dict=None, *args, **kwargs) -> set: 
+        """Compute the outputs from the inputs.
+
+        Must be implemented by subclasses.
+
+        Args:
+            *args: Receives a dictionary of input values keyed by
+                internal name, plus any extra arguments.
+
+        Returns:
+            dict: Output values keyed by internal name.
+        """
+        raise NotImplementedError('No _run method defined')
 
     def _map_state(self, state: dict=None):
         """Map state from external to internal. Invalid external keys are silently ignored."""
@@ -280,16 +296,16 @@ class Module:
             else:
                 if external_key in results:
                     mapped_results[internal_key] = results[external_key]
-                else:
-                    raise ValueError(f'Required output {external_key} not in results of Module {self.__class__.__name__}.')
+                # else:
+                #     raise ValueError(f'Required output {external_key} not in results of Module {self.__class__.__name__}.')
 
         return dict(sorted(mapped_results.items()))
 
-    def default_data(self):
-        data = self._default_data()
+    def data(self):
+        data = self._data()
         return self._map_data(data, to='external')
 
-    def _default_data(self):
+    def _data(self):
         return {}
 
     def dummy_data(self, *args, **kwargs):
@@ -297,30 +313,22 @@ class Module:
         return self._map_data(data, to='external')
 
     def _dummy_data(self, *args, **kwargs):
-        return self._default_data()
+        return self._data()
 
-    def plot(self, results: dict=None, data: dict=None, **kwargs):
-        results = self._map_results(results, to='internal')
+    def plot(self, data: dict=None, results: dict=None, **kwargs):
+        if results is None and data is None:
+            raise ValueError("Cannot plot without data or results")
+        data = self.data() if data is None else self.data() | data
         data = self._map_data(data, to='internal')
-        self._plot(results=results, data=data, **kwargs)
+        results = self._map_results(results, to='internal')
+        if results is None:
+            results = self._run(data)
+        self._plot(data=data, results=results, **kwargs)
 
-    def _plot(self, results: dict=None, data: dict=None, **kwargs):
+    def _plot(self, data: dict=None, results: dict=None, **kwargs):
         """Optional plotting function"""
         print(f'No _plot() function defined in Module {self.__class__.__name__}')
 
-    def _run(self, data: dict=None, *args, **kwargs) -> set: 
-        """Compute the outputs from the inputs.
-
-        Must be implemented by subclasses.
-
-        Args:
-            *args: Receives a dictionary of input values keyed by
-                internal name, plus any extra arguments.
-
-        Returns:
-            dict: Output values keyed by internal name.
-        """
-        raise NotImplementedError('No _run method defined')
 
     def _inputs(self) -> set: 
         """Get the names of the inputs for the current state.

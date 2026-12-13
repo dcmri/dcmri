@@ -63,12 +63,12 @@ class InverseTissueLS(Module):
             outputs |= {'c_ar'}
         return outputs
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
         nt = 180
-        p = self._default_data()
+        p = self._data()
 
         n_channels = sequence_channels(self._state['sequence'])
         components = 1
@@ -88,7 +88,7 @@ class InverseTissueLS(Module):
         }
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
+    def _plot(self, data: dict=None, results:dict=None,  xlim:list=None, fname:str=None, show=True):
         return # placeholder
 
     def save(self, result:dict, filepath:str, subj='subject_id', study='study_id'):

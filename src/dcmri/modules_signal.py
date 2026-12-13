@@ -186,11 +186,11 @@ class Signal(Module):
         results |= {'tS': tS, 'S': S}  # (channels, components, times)
         return results
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, nt=5, nch=1):
-        data = self._default_data()
+        data = self._data()
         n_channels = nch
         components = 1 if self._state['magnitude'] else 2
         n0 = 1
@@ -468,12 +468,12 @@ class RelaxToSignal(Module):
         p |= self._signal.run(p)
         return p
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
         n_channels = sequence_channels(self._state['sequence'])
-        p = self._default_data()
+        p = self._data()
         p |= self._magn._dummy_data(nc, nt)
         p |= self._signal._dummy_data(nt, n_channels)
         return p
@@ -611,11 +611,11 @@ class ConcToSignal(Module):
         p |= self._relax_to_signal.run(p)
         return p
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
-        p = self._default_data()
+        p = self._data()
         p |= self._conc_to_relax._dummy_data(nc, nt)
         p |= self._relax_to_signal._dummy_data(nc, nt)
         return p

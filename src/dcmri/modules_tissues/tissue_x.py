@@ -2,6 +2,7 @@ import numpy as np
 
 from dcmri.core.module import Module
 from dcmri.core.quantity import quantity_data
+from dcmri.core.sequences import get_sequence
 from dcmri.functions_utils import const
 import dcmri.functions_kinetics.tissue as pk_tissue
 
@@ -128,6 +129,18 @@ class RelaxivityTissueX(Module):
         't2s_relaxation': 'lin',
         'inflow': 'none',
     }
+    def _set(self, state, sequence=None):
+        # Avoid computing irrelevant weightings
+        if sequence is not None:
+            props = get_sequence('tissue_params', sequence)
+            if 'R1' not in props:
+                state = state | {'t1_relaxation': None}
+            if 'R2' not in props:
+                state = state | {'t2_relaxation': None}           
+            if 'R2s' not in props:
+                state = state | {'t2s_relaxation': None}
+            return state
+                
     def _run(self, i: dict=None) -> dict: 
         b0, cm = i['field_strength'], i['agent']
 
@@ -373,7 +386,7 @@ class RelaxivityTissueX(Module):
 
         raise ValueError(f"Unknown state {wex}, {kin}.") 
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
 
@@ -473,6 +486,6 @@ class WaterExchangeTissueX(Module):
                 inputs |= {'PSc'}  
         return inputs
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
         

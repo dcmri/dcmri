@@ -85,9 +85,9 @@ class Parker(Module):
         outputs |= self._conc2sig.outputs   
         return outputs  
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs()) 
 
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
         return p if data is None else p | data

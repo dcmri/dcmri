@@ -31,11 +31,11 @@ class Conc(Module):
         model_func = getattr(blocks, f"conc_{self._state['block']}")
         return {'C': model_func(**data)}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nt=5, nc=2):
-        data = self._default_data()
+        data = self._data()
         data['J'] = np.ones(nt)
         data['h'] = [1]
         data['TT'] = [0, 1]
@@ -92,11 +92,11 @@ class ConcAorta(Module):
             'C_ao': data['C'].reshape(1, -1) / data['vol_ao'],                                     # (nc, nt)
         }
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self):
-        data = self._default_data()
+        data = self._data()
         data |= self._flux.dummy_data()
         return data
     
@@ -211,11 +211,11 @@ class ConcLiver(Module):
 
         return {'tC_li': tC_li, 'C_li': C_li, 'ci_li': ci}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, nt=5):
-        data = self._default_data()
+        data = self._data()
         ci = np.ones(nt)
         data['ci_li'] = ci if '1I' in self._state['kinetics'] else (ci, ci)
         return data
@@ -303,11 +303,11 @@ class ConcAortaLiver(Module):
         } 
         return data
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self):
-        data = self._default_data()
+        data = self._data()
         data |= self._flux_aorta.dummy_data()
         return data
 
@@ -381,11 +381,11 @@ class ConcAortaPortalLiver(Module):
         }              
         return data
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self):
-        data = self._default_data()
+        data = self._data()
         data |= self._conc_aol.dummy_data()
         return data
 
@@ -425,11 +425,11 @@ class ConcKidney(Module):
 
         return results
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, nt=5):
-        data = self._default_data()
+        data = self._data()
         data['T_ar'] = 2
         data['c_ar'] *= np.ones(nt)
         return data
@@ -545,11 +545,11 @@ class ConcAortaKidneys(Module):
         }
         return data
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self):
-        data = self._default_data()
+        data = self._data()
         data |= self._flux_aorta.dummy_data()
         data |= self._conc_lk.dummy_data()
         data |= self._conc_rk.dummy_data()
@@ -587,11 +587,11 @@ class ConcCortMed(Module):
         
         return results
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, nt=5):
-        data = self._default_data()
+        data = self._data()
         data['c_ar'] *= np.ones(nt)
         return data
 
@@ -629,11 +629,11 @@ class ConcTissueX(Module):
     def _outputs(self) -> set:
         return {'tC', 'ci', 'C'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, nt=5):
-        data = self._default_data()
+        data = self._data()
         data['c_ar'] *= np.ones(nt)
         return data
 
@@ -652,11 +652,11 @@ class ConcTissueLS(Module):
     def _outputs(self) -> set:
         return {'tC', 'C'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, nt=5):
-        data = self._default_data()
+        data = self._data()
         data['ci'] *= np.ones(nt)
         data['irf'] *= np.ones(nt)
         return data

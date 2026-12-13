@@ -261,7 +261,7 @@ class AortaPortalLiver(Module):
 
         self._conc.set(state)
         for roi in rois:
-            self._tissue_rel[roi].set(roi_state[roi])
+            self._tissue_rel[roi].set(roi_state[roi], state['sequence'])
             self._tissue_wex[roi].set(roi_state[roi])
             self._conc_to_signal[roi].set(roi_state[roi]) 
 
@@ -306,11 +306,11 @@ class AortaPortalLiver(Module):
         outputs -= {'F_b_la'}
         return outputs
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
         p |= self._conc._dummy_data()
 
         n_channels = sequence_channels(self._state['sequence'])
@@ -327,7 +327,7 @@ class AortaPortalLiver(Module):
             }
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+    def _plot(self, data: dict=None, results:dict=None, fname:str=None, show=True):
         plt.plot(results['tS_ao'], results['S_ao'][0, 0, :], 'ro')
         plt.plot(results['tS_pv'], results['S_pv'][0, 0, :], 'gx')
         plt.plot(results['tS_li'], results['S_li'][0, 0, :], 'bx')

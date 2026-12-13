@@ -3,6 +3,7 @@ import numpy as np
 from dcmri.core.module import Module
 from dcmri.core.quantity import quantity_data
 from dcmri.functions_utils import const
+from dcmri.core.sequences import get_sequence
 
 
 def div(a, b):
@@ -28,6 +29,18 @@ class RelaxivityKidney(Module):
         't2s_relaxation': 'lin',
         'inflow': 'none',
     }
+    def _set(self, state, sequence=None):
+        # Avoid computing irrelevant weightings
+        if sequence is not None:
+            props = get_sequence('tissue_params', sequence)
+            if 'R1' not in props:
+                state = state | {'t1_relaxation': None}
+            if 'R2' not in props:
+                state = state | {'t2_relaxation': None}           
+            if 'R2s' not in props:
+                state = state | {'t2s_relaxation': None}
+            return state
+
     def _run(self, i: dict=None) -> dict: 
 
         wcomps = self._wcomps()
@@ -129,7 +142,7 @@ class RelaxivityKidney(Module):
         }[wex.replace('N', 'R')]
         return wcomps    
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
 
@@ -199,7 +212,7 @@ class WaterExchangeKidney(Module):
                 inputs |= {'F_u', 'PSw'}
         return inputs    
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
 

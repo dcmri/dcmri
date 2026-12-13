@@ -379,11 +379,11 @@ class AortaLiverSplitDrug(Module):
             p |= self._aol[visit].run(p)
         return p
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
 
         n_channels = sequence_channels(self._state['sequence'])
         components = 1 if self._state['magnitude'] else 2
@@ -414,7 +414,7 @@ class AortaLiverSplitDrug(Module):
         # data['E_2_li'] /= 10 # create some effect
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+    def _plot(self, data: dict=None, results:dict=None, fname:str=None, show=True):
         plt.plot(results['tS_1_ao'], results['S_1_ao'][0, 0, :], 'ro')
         plt.plot(results['tS_2_ao'], results['S_2_ao'][0, 0, :], 'ro')
         plt.plot(results['tS_3_ao'], results['S_3_ao'][0, 0, :], 'rx')

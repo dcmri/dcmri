@@ -193,11 +193,11 @@ class InverseAorta(Module):
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'loss'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
         p |= self._forward.dummy_data()
 
         pred = self._forward.run(p)
@@ -211,17 +211,21 @@ class InverseAorta(Module):
         }
         return p if data is None else p | data
 
-    # def predict(self, data: dict, results:dict=None):
-    #     p = data if results is None else data | results['popt']
-    #     p = self._forward.map_data(p) | self.map_data(p)
-    #     self._preproc(p)
-    #     return self._forward.run(p)
+    def recon(self, results:dict=None, data: dict=None):
+        data = self.data() if data is None else self.data() | data
+        data = self._map_data(data, to='internal')
+        results = self._map_results(results, to='internal')
+        return self._recon(results, data)
 
-    def plot(self, results:dict=None, data: dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
+    def _recon(self, results:dict=None, data: dict=None):
         if results is None:
             results = self._run(data)
         p = data | results['popt']
+        self._preproc(p)
+        return self._forward.run(p)
 
+    def _plot(self, data: dict=None, results:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
+        p = data | results['popt']
         self._preproc(p)
         pred = self._forward.run(p)
 

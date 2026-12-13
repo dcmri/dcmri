@@ -127,7 +127,7 @@ class TissueLS(Module):
 
     def _set(self, state:dict=None):
         self._conc.set(state)
-        self._tissue_rel.set(state)
+        self._tissue_rel.set(state, state['sequence'])
         self._tissue_wex.set(state)
         self._conc_to_signal.set(state)
 
@@ -162,7 +162,7 @@ class TissueLS(Module):
 
         return p
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data:dict=None): 
@@ -173,7 +173,7 @@ class TissueLS(Module):
         Scal = np.zeros((n_channels, components, n0))
         Scal[:, 0, :] = 1
 
-        p = self._default_data() 
+        p = self._data() 
 
         ci = p['ci'] * np.ones(nt)
         ci[:30] = 0
@@ -186,7 +186,7 @@ class TissueLS(Module):
         }
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+    def _plot(self, data: dict=None, results:dict=None, fname:str=None, show=True):
         plt.plot(results['tS'], results['S'][0, 0, :], 'ro')
 
         if fname is not None: 

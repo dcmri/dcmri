@@ -150,7 +150,7 @@ class InverseAortaLiverSplit(Module):
     _options = options
     _default_state = default_state
 
-    quantities = {
+    _quant = {
         'kc': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'diurnal change of tissue transfer rate', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
     def _init(self):
@@ -200,15 +200,15 @@ class InverseAortaLiverSplit(Module):
 
     def _pfree(self):
         inputs = self._forward.inputs
-        pfree = {p for p in inputs if Qty(p).group=='physiological'}
+        pfree = {p for p in inputs if Qty(p, quantities=self._quant).group=='physiological'}
         pfree |= {p for p in ['BAT', 'BAT_1', 'BAT_2'] if p in inputs}
         if not self._state['calibrate']:
             pfree |= {'S0_1_ao', 'S0_1_li', 'S0_2_ao', 'S0_2_li'}
         pfree -= {'v_li', 'H'}
-        return {p: Qty(p).bounds for p in pfree}
+        return {p: Qty(p, quantities=self._quant).bounds for p in pfree}
 
     def _pder(self, data:dict):
-        p = {k: v for k, v in data.items() if Qty(k).group in ['physiological', 'whole-body']}
+        p = {k: v for k, v in data.items() if Qty(k, quantities=self._quant).group in ['physiological', 'whole-body']}
         p = dpars_liver(p, kinetics=self._state['liver'])
         # Add BAT
         p_bat = {k: v for k, v in data.items() if Qty(k).name == 'BAT'}
@@ -242,7 +242,7 @@ class InverseAortaLiverSplit(Module):
         if p['pfree'] is None:
             p['pfree'] = self._pfree() 
         else:
-            p['pfree'] |= {k: Qty(k).bounds for k in {'BAT', 'BAT_1', 'BAT_2'}}
+            p['pfree'] |= {k: Qty(k, quantities=self._quant).bounds for k in {'BAT', 'BAT_1', 'BAT_2'}}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
@@ -276,7 +276,7 @@ class InverseAortaLiverSplit(Module):
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
@@ -287,7 +287,7 @@ class InverseAortaLiverSplit(Module):
             'BAT_2': (-60, 60)
         }
 
-        p = self._default_data()
+        p = self._data()
         p |= self._forward.dummy_data()
 
         pred = self._forward.run(p)
@@ -304,9 +304,7 @@ class InverseAortaLiverSplit(Module):
                 }
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
-        if results is None:
-            results = self._run(data)
+    def _plot(self, data: dict=None, results:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
         p = data | results['pars']
 
         # Not an input parameter but required by forward model

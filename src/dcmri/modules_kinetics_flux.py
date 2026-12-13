@@ -29,11 +29,11 @@ class Flux(Module):
         model_func = getattr(blocks, f"flux_{self._state['block']}") 
         return {'J': model_func(**data)}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nt=5, nc=2):
-        data = self._default_data()
+        data = self._data()
         data['J'] = np.ones(nt)
         data['h'] = [1]
         data['TT'] = [0, 1]
@@ -121,7 +121,7 @@ class FluxInjection(Module):
 
         return {'tC': t, 'Jinj': p['J']}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
 
@@ -154,11 +154,11 @@ class FluxTissueX(Module):
         model_func = getattr(pk_tissue, flux)  
         return {'J': model_func(ca, **p)}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nt=5):
-        data = self._default_data()
+        data = self._data()
         data['c_ar'] *= np.ones(nt)
         return data
 
@@ -383,11 +383,11 @@ class FluxAorta(Module):
 
         return result | {'J_ao': Ja, 'J_vc': Jv}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self):
-        data = self._default_data()
+        data = self._data()
 
         E_ki = 0.100
         E_or = 0.025

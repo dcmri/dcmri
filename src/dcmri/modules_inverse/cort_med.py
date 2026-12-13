@@ -194,11 +194,11 @@ class InverseCortMed(Module):
             outputs |= {'c_ar'}
         return outputs
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
 
         pfree = {'F_p_ki': (0, 1), 'E_ki': (0, 1)}
         p |= {
@@ -214,9 +214,7 @@ class InverseCortMed(Module):
             }
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
-        if results is None:
-            results = self._run(data)
+    def _plot(self, data: dict=None, results:dict=None, xlim:list=None, fname:str=None, show=True):
         p = data | results['popt']
 
         self._preproc(p)

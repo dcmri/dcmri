@@ -77,11 +77,11 @@ class InverseLiver(Module):
     def _outputs(self) -> set:
         return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
         p |= self._forward.dummy_data()
 
         pred = self._forward.run(p)
@@ -94,9 +94,7 @@ class InverseLiver(Module):
         }
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, xlim:list=None, fname:str=None, show=True):
-        if results is None:
-            results = self._run(data)
+    def _plot(self, data: dict=None, results:dict=None,xlim:list=None, fname:str=None, show=True):
         p = data | results['pars']
         
         self._preproc(p)

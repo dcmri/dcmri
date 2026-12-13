@@ -108,11 +108,11 @@ class MzInflowPrep(Module):
     def _outputs(self) -> set:
         return {'tJMz', 'JMz'} # (compartments, times)
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2):
-        p = self._default_data()
+        p = self._data()
 
         ntR = 5
         tR = np.arange(ntR)
@@ -289,11 +289,11 @@ class MzPrep(Module):
     def _outputs(self) -> set:
         return {'tMz', 'Mz'} | self._mz_inflow_prep.outputs
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
-        p = self._default_data()
+        p = self._data()
 
         tR = np.arange(nt)
         R1 = np.ones((nc, nt))
@@ -416,11 +416,11 @@ class MxyReadMz(Module):
         results = {'Mxy': Mxy}
         return results
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
-        data = self._default_data()
+        data = self._data()
         ntM = 3
         data |= {
             'tacq': nt-1,
@@ -542,11 +542,11 @@ class Magnetization(Module):
 
         return p
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
-        p = self._default_data()
+        p = self._data()
         p |= self._mz_prep._dummy_data(nc, nt)
         p |= self._mxy_read._dummy_data(nc, nt)
         return p

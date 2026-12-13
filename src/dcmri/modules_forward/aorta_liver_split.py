@@ -286,7 +286,7 @@ class AortaLiverSplit(Module):
                 roi_state[roi] = roi_state[roi] | {'inflow': 'none'} 
 
             # Set roi-based state
-            self._tissue_rel[roi].set(roi_state[roi])
+            self._tissue_rel[roi].set(roi_state[roi], state['sequence'])
             self._tissue_wex[roi].set(roi_state[roi])
             self._conc_to_relax[roi].set(roi_state[roi], sequence=state['sequence']) 
 
@@ -351,11 +351,11 @@ class AortaLiverSplit(Module):
                 p |= self._relax_to_signal[roi, scan].run(p)
         return p
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
         p |= self._conc._dummy_data()
 
         n_channels = sequence_channels(self._state['sequence'])
@@ -382,7 +382,7 @@ class AortaLiverSplit(Module):
         }  
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+    def _plot(self, data: dict=None, results:dict=None, fname:str=None, show=True):
         plt.plot(results['tS_1_ao'], results['S_1_ao'][0, 0, :], 'ro')
         plt.plot(results['tS_2_ao'], results['S_2_ao'][0, 0, :], 'rx')
         plt.plot(results['tS_1_li'], results['S_1_li'][0, 0, :], 'bo')

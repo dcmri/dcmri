@@ -160,7 +160,7 @@ class Aorta(Module):
     def _set(self, state:dict=None):
         omap = {'C_ao':'C', 'ci_ao':'ci', 'F_b_ao':'F_b_ar'}
         self._conc.map(omap=omap).set(state)
-        self._tissue_rel.set(state)
+        self._tissue_rel.set(state, state['sequence'])
         self._tissue_wex.set(state)
         self._conc_to_signal.set(state)
 
@@ -190,11 +190,11 @@ class Aorta(Module):
         outputs -= {'F_b_ar'}
         return outputs
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data: dict=None): 
-        p = self._default_data()
+        p = self._data()
         p |= self._conc._dummy_data()
 
         n_channels = sequence_channels(self._state['sequence'])
@@ -210,7 +210,7 @@ class Aorta(Module):
         }
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+    def _plot(self, data: dict=None, results:dict=None, fname:str=None, show=True):
         plt.plot(results['tS'], results['S'][0, 0, :], 'r-')
 
         if fname: 

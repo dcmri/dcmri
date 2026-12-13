@@ -2,12 +2,12 @@ import numpy as np
 import dcmri as dc
 
 
-default_data = {
-    'x': 1.0, 'x_1': 1.0,
-    'gain': 2.0, 'c': 3, 'ymax': 5.0,
-    'gain_1': 2.0, 'c_1': 3, 'ymax_1': 5.0,
-    'gain_2': 4.0, 'c_2': 1, 'ymax_2': 10.0,
-}
+# default_data = {
+#     'x': 1.0, 'x_1': 1.0,
+#     'gain': 2.0, 'c': 3, 'ymax': 5.0,
+#     'gain_1': 2.0, 'c_1': 3, 'ymax_1': 5.0,
+#     'gain_2': 4.0, 'c_2': 1, 'ymax_2': 10.0,
+# }
 
 
 class Gain(dc.Module):
@@ -42,6 +42,9 @@ class Gain(dc.Module):
         if self._state['mode'] == 'with_peak':
             outputs |= {'peak'}
         return outputs
+
+    def _data(self):
+        return {'x': 1.0, 'gain': 2.0, 'c': 3, 'ymax':5.0}
 
 
 
@@ -85,6 +88,9 @@ class Chain(dc.Module):
         data |= self._first.run(data)
         data |= self._second.run(data)
         return data
+
+    def _data(self):
+        return self._first.data() | self._second.data()
 
 
 class Add(dc.Module):
@@ -148,6 +154,9 @@ class ChainGain(dc.Module):
         data = self._gain.run(data) | self._chain.run(data)
         return self._add.run(data)
 
+    def _data(self):
+        return self._gain.data() | self._chain.data()
+
 
 class Toggle(dc.Module):
     _options = ChainGain._options | {'parallel': {True, False}}
@@ -183,6 +192,44 @@ class Toggle(dc.Module):
             return self._add.run(data)
         else:
             return data
+
+class Toggle(dc.Module):
+    _options = ChainGain._options | {'parallel': {True, False}}
+    _default_state = ChainGain._default_state | {'parallel': True}
+
+    def _init(self):
+        self._first = ChainGain().map(omap={'y': 'y_1'})
+        self._second = ChainGain()
+        self._add = Add().map(imap={'x_1':'y_1', 'x_2':'y_2'})
+
+    def _set(self, state):
+        if state['parallel']:
+            self._second.map(imap={'x': 'x'}, omap={'y': 'y_2'})
+        else:
+            self._second.map(imap={'x': 'y_1'}, omap={'y': 'y'})
+        self._first.set(state)
+        self._second.set(state)
+        self._add.set(state)
+
+    def _inputs(self):
+        return self._first.inputs
+
+    def _outputs(self):
+        if self._state['parallel']:
+            return self._add.outputs
+        else:
+            return self._second.outputs
+
+    def _run(self, data):
+        data |= self._first.run(data)
+        data |= self._second.run(data)
+        if self._state['parallel']:
+            return self._add.run(data)
+        else:
+            return data
+
+    def _data(self):
+        return self._first._data() | self._second._data()
         
 
 
@@ -190,7 +237,7 @@ def test_docs():
 
     # Data for testing - defaults except for inputs
     x = np.array([1.0, 2.0, 3.0])
-    data = default_data | {'x': x, 'x_1': x}
+    data = {'x': x, 'x_1': x}
 
     model = Gain()
     assert 'offset' in model.settings
@@ -233,6 +280,10 @@ def test_docs():
     assert result_serial['peak'] > result_parallel['peak']
 
     i, o = Toggle.all_io()
+
+    # Parallel and sequential
+    Toggle().run(data)
+    Toggle().set({'parallel': False}).run(data)
 
 
 if __name__ == '__main__':

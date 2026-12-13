@@ -168,7 +168,7 @@ class CortMed(Module):
             'km': state | {'inflow': 'inlet'} # Medulla recieves inflow from the cortex outlet
         }
         for roi in ['kc', 'km']:
-            self._tissue_rel[roi].set(state[roi])
+            self._tissue_rel[roi].set(state[roi], state[roi]['sequence'])
             self._tissue_wex[roi].set(state[roi])
             self._conc_to_signal[roi].set(state[roi])
 
@@ -243,13 +243,13 @@ class CortMed(Module):
 
         return p  
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, data:dict=None): 
         n0, nt = 1, 180
 
-        p = self._default_data()
+        p = self._data()
         n_channels = sequence_channels(self._state['sequence'])
         components = 1 if self._state['magnitude'] else 2
         
@@ -264,7 +264,7 @@ class CortMed(Module):
         p['c_ar'] = np.ones(nt)
         return p if data is None else p | data
 
-    def _plot(self, results:dict=None, data: dict=None, fname:str=None, show=True):
+    def _plot(self, data: dict=None, results:dict=None, fname:str=None, show=True):
         plt.plot(results['tS_kc'], results['S_kc'][0, 0, :], 'ro')
         plt.plot(results['tS_km'], results['S_km'][0, 0, :], 'bo')
 

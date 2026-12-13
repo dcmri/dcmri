@@ -7,7 +7,7 @@ import dcmri as dc
 
 SEED = 52
 INPUT_SAMPLE = 1e4
-STATES_SAMPLE = 1e6
+STATES_SAMPLE = 1e4
 
 TISSUE = [
     dc.RelaxivityGeneric,

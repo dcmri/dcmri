@@ -100,11 +100,11 @@ class R1(Module):
     def _outputs(self) -> set:
         return {'R1'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
-        data = self._default_data()
+        data = self._data()
         data |= {
             'C': np.ones((nc, nt)), 
             'R1b': np.ones(nc), 
@@ -212,11 +212,11 @@ class R2(Module):
     def _outputs(self) -> set:
         return {'R2'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
-        data = self._default_data()
+        data = self._data()
         data |= {
             'C': np.ones((nc, nt)), 
             'R2b': np.ones(nc), 
@@ -339,11 +339,11 @@ class R2s(Module):
     def _outputs(self) -> set:
         return {'R2s'}
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
     
     def _dummy_data(self, nc=2, nt=5):
-        data = self._default_data()
+        data = self._data()
         data |= {
             'v': np.ones(nc) / nc, 
             'C': np.ones((nc, nt)), 
@@ -457,11 +457,11 @@ class Relax(Module):
 
         return R_arr
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5):
-        data = self._default_data()
+        data = self._data()
         if self._state['t1_relaxation']:
             data |= self._R1.dummy_data(nc, nt)
         if self._state['t2_relaxation']:
@@ -563,11 +563,11 @@ class ConcToRelax(Module):
         outputs |= {'tR'}
         return outputs
 
-    def _default_data(self):
+    def _data(self):
         return quantity_data(self._inputs())
 
     def _dummy_data(self, nc=2, nt=5): 
-        data = self._default_data()
+        data = self._data()
         data |= {
             'C': np.ones((nc, nt)),
             'ci': np.ones((nc, nt)),
