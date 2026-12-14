@@ -1,7 +1,6 @@
 import numpy as np
 
 import dcmri as dc
-from dcmri.functions_kinetics.liver import dpars_liver
 
 
 def test_liver():
@@ -21,23 +20,7 @@ def test_liver():
         'E_li': 0.5,
         'vol_l': 1000,
     }
-    dpars_liver(p)  
-    dpars_liver(p, '2I-EC')
-    dpars_liver(p, '2I-EC-HF') 
 
-    dpars_liver(p, '1I-EC')
-    dpars_liver(p, '1I-EC-HF')
-
-    dpars_liver(p, '2I-IC')
-    dpars_liver(p, '2I-IC-HF')
-    dpars_liver(p, '2I-IC-U')
-    
-    dpars_liver(p, '1I-IC')
-    dpars_liver(p, '1I-IC-HF')
-    # dpars_liver(p, '1I-IC-D')
-    # dpars_liver(p, '1I-IC-D')
-    # dpars_liver(p, '1I-IC-HFD')
-    # dpars_liver(p, '1I-IC-HFDU')
     
 
     # EC

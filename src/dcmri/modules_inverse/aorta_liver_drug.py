@@ -148,8 +148,9 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
+
+from dcmri.modules_tissues.liver import KineticsLiver
 from dcmri.modules_forward.aorta_liver_drug import AortaLiverDrug as ForwardModel
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
@@ -164,15 +165,17 @@ class InverseAortaLiverDrug(Module):
     _options = options
     _default_state = default_state
 
-    quantities = {
+    _quant = {
         'kd': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'drug effect on tissue transfer rate', 'unit': 'mL/sec/cm3', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
         'ke': {'init': 0.5, 'bounds': (-100, 100), 'name': 'drug effect size on tissue transfer rate', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
 
     def _init(self):
+        self._dpars = KineticsLiver().map(smap={'kinetics':'liver'}).set({'whole_body': True})
         self._forward = ForwardModel()
 
     def _set(self, state:dict=None):
+        self._dpars.set(state)
         self._forward.set(state)
 
     def _predict(self, p):
@@ -216,16 +219,15 @@ class InverseAortaLiverDrug(Module):
 
     def _pfree(self):
         inputs = self._forward.inputs
-        pfree = {p for p in inputs if Qty(p, quantities=self.quantities).group=='physiological'}
+        pfree = {p for p in inputs if Qty(p, quantities=self._quant).group=='physiological'}
         pfree |= {'BAT_1', 'BAT_2'}
         if not self._state['calibrate']:
             pfree |= {'S0_1_ao', 'S0_1_li', 'S0_2_ao', 'S0_2_li'}
         pfree -= {'H', 'v_li'}
-        return {p: Qty(p, quantities=self.quantities).bounds for p in pfree}
+        return {p: Qty(p, quantities=self._quant).bounds for p in pfree}
     
-
     def _pder(self, data:dict):
-        p = {k: v for k, v in data.items() if Qty(k, quantities=self.quantities).group in ['physiological', 'whole-body']}
+        p = {k: v for k, v in data.items() if Qty(k, quantities=self._quant).group in ['physiological', 'whole-body']}
 
         p_common = {k: v for k, v in p.items() if Qty(k).index is None}
 
@@ -233,8 +235,8 @@ class InverseAortaLiverDrug(Module):
         p_1 = {Qty(k).popindex().key: v for k, v in p.items() if Qty(k).index == 1} 
         p_2 = {Qty(k).popindex().key: v for k, v in p.items() if Qty(k).index == 2}
 
-        p_1 = dpars_liver(p_1 | p_common, kinetics=self._state['liver'])
-        p_2 = dpars_liver(p_2 | p_common, kinetics=self._state['liver'])
+        p_1 |= self._dpars.run(p_1 | p_common)
+        p_2 |= self._dpars.run(p_2 | p_common)
 
         p_1 = {Qty(k, index=1).key: v for k, v in p_1.items() if k not in p_common and k not in {'v_h'}}
         p_2 = {Qty(k, index=2).key: v for k, v in p_2.items() if k not in p_common and k not in {'v_h'}}
@@ -253,7 +255,7 @@ class InverseAortaLiverDrug(Module):
             p_eff['ke_h2b'] = (p_2['k_2_h2b'] - p_1['k_1_h2b']) / p_1['k_1_h2b']
 
         # Add BAT
-        p_bat = {k: v for k, v in data.items() if Qty(k, quantities=self.quantities).name == 'BAT'}
+        p_bat = {k: v for k, v in data.items() if Qty(k, quantities=self._quant).name == 'BAT'}
         
         return p_common | p_1 | p_2 | p_bat | p_eff
 
@@ -269,7 +271,7 @@ class InverseAortaLiverDrug(Module):
         if p['pfree'] is None:
             p['pfree'] = self._pfree() 
         else:
-            p['pfree'] |= {k: Qty(k, quantities=self.quantities).bounds for k in {'BAT_1', 'BAT_2'}}
+            p['pfree'] |= {k: Qty(k, quantities=self._quant).bounds for k in {'BAT_1', 'BAT_2'}}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse

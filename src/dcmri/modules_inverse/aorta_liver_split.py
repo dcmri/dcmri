@@ -136,9 +136,10 @@ import numpy as np
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.modules_forward.aorta_liver_split import AortaLiverSplit as ForwardModel
-from dcmri.functions_kinetics.liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
+
+from dcmri.modules_tissues.liver import KineticsLiver
+from dcmri.modules_forward.aorta_liver_split import AortaLiverSplit as ForwardModel
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}
 default_state = deepcopy(ForwardModel._default_state) | {'estimate_bat': 'custom', 'calibrate': True}
@@ -154,9 +155,11 @@ class InverseAortaLiverSplit(Module):
         'kc': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'diurnal change of tissue transfer rate', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
     def _init(self):
+        self._dpars = KineticsLiver().map(smap={'kinetics':'liver'}).set({'whole_body': True})
         self._forward = ForwardModel()
 
     def _set(self, state:dict=None):
+        self._dpars.set(state)
         self._forward.set(state)
 
     def _predict(self, p):
@@ -209,7 +212,7 @@ class InverseAortaLiverSplit(Module):
 
     def _pder(self, data:dict):
         p = {k: v for k, v in data.items() if Qty(k, quantities=self._quant).group in ['physiological', 'whole-body']}
-        p = dpars_liver(p, kinetics=self._state['liver'])
+        p |= self._dpars.run(p)
         # Add BAT
         p_bat = {k: v for k, v in data.items() if Qty(k).name == 'BAT'}
         return p | p_bat

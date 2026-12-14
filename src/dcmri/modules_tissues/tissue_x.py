@@ -13,6 +13,7 @@ def div(a, b):
     else:
         return a if b != 0 else np.nan
 
+
 class KineticsTissueX(Module):
     _options = {
         'kinetics': set(pk_tissue.CONC_PARAMETERS.keys())
@@ -21,6 +22,7 @@ class KineticsTissueX(Module):
         'kinetics': '2CX', 
     }
     def _run(self, p):
+
         if self._state['kinetics'] == '2CX':
             p['v_bi'] = p['v_b'] + p['v_i']
             p['v_c'] = 1 - p['v_bi']
@@ -82,7 +84,7 @@ class KineticsTissueX(Module):
         return p
 
     def _inputs(self) -> set:
-        return pk_tissue.CONC_PARAMETERS[self._state['kinetics']]
+        return set(pk_tissue.CONC_PARAMETERS[self._state['kinetics']])
 
     def _outputs(self) -> set:
         if self._state['kinetics'] == '2CX':
@@ -108,6 +110,9 @@ class KineticsTissueX(Module):
             return {'T_b'}
         if self._state['kinetics'] == 'U':
             return {}
+
+    def _data(self):
+        return quantity_data(self._inputs())
 
 
 class RelaxivityTissueX(Module):

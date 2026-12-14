@@ -36,9 +36,11 @@ import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
+
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
+
+from dcmri.modules_tissues.liver import KineticsLiver
 from dcmri.modules_forward.aorta_liver import AortaLiver as ForwardModel
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
@@ -53,9 +55,11 @@ class InverseAortaLiver(Module):
     _default_state = default_state
 
     def _init(self):
+        self._dpars = KineticsLiver().map(smap={'kinetics':'liver'}).set({'whole_body': True})
         self._forward = ForwardModel()
 
     def _set(self, state:dict=None):
+        self._dpars.set(state)
         self._forward.set(state)
 
     def _predict(self, p):
@@ -98,7 +102,7 @@ class InverseAortaLiver(Module):
     
     def _pder(self, data:dict):
         p = {k: v for k, v in data.items() if Qty(k).group in ['physiological', 'whole-body']}
-        p = dpars_liver(p, kinetics=self._state['liver'])
+        p |= self._dpars.run(p)
 
         # Add BAT
         p_bat = {k: v for k, v in data.items() if k == 'BAT'}

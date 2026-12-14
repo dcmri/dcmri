@@ -10,6 +10,8 @@ INPUT_SAMPLE = 1e4
 STATES_SAMPLE = 1e4
 
 TISSUE = [
+    dc.KineticsTissueX,
+    dc.KineticsLiver,
     dc.RelaxivityGeneric,
     dc.RelaxivityArtery,
     dc.RelaxivityKidney,
@@ -20,6 +22,7 @@ TISSUE = [
     dc.WaterExchangeKidney,
     dc.WaterExchangeLiver,
     dc.WaterExchangeTissueX,
+    
 ]
 KINETICS = [
     dc.Flux,
@@ -98,16 +101,17 @@ def _test_class(cls: type[dc.Module]):
             return 1
         try:
             data = instance.dummy_data()
-        except Exception:
-            print(f"Error getting dummy data {cls.__name__} in state {state}")
+        except Exception as e:
+            print(f"Error getting dummy data {cls.__name__} in state {state}: {e}")
+            data = instance.dummy_data()
             raise
         try:
             instance.run(data)
         except RuntimeError as e:
             print(f"Runtime error running {cls.__name__} in state {state}: {e}")
             return 0
-        except Exception:
-            print(f"Error running {cls.__name__} in state {state}")
+        except Exception as e:
+            print(f"Error running {cls.__name__} in state {state}: {e}")
             raise  
         return 2
 
@@ -118,7 +122,7 @@ def _test_class(cls: type[dc.Module]):
         delayed(_test_state)(instance, state) 
         for state in states
     )
-    #success = [_test_state(instance, state) for state in tqdm(states, desc=f'Testing {cls.__name__}')]
+    # success = [_test_state(instance, state) for state in tqdm(states, desc=f'Testing {cls.__name__}')]
 
     success = np.array(success)
     total = len(states)

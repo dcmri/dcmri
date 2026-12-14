@@ -204,8 +204,9 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.liver import dpars_liver
 from dcmri.functions_inverse import estimate_bat
+
+from dcmri.modules_tissues.liver import KineticsLiver
 from dcmri.modules_forward.aorta_liver_split_drug import AortaLiverSplitDrug as ForwardModel
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom', 'dual'}}
@@ -224,9 +225,11 @@ class InverseAortaLiverSplitDrug(Module):
         'kc': {'init': 0.003, 'bounds': (0.0, 0.1), 'name': 'diurnal change of tissue transfer rate', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
     def _init(self):
+        self._dpars = KineticsLiver().map(smap={'kinetics':'liver'}).set({'whole_body': True})
         self._forward = ForwardModel()
 
     def _set(self, state:dict=None):
+        self._dpars.set(state)
         self._forward.set(state)
 
     def _predict(self, p):
@@ -297,8 +300,8 @@ class InverseAortaLiverSplitDrug(Module):
         p_1 = {Qty(k).popindex().key: v for k, v in p.items() if Qty(k).index == 1} 
         p_2 = {Qty(k).popindex().key: v for k, v in p.items() if Qty(k).index == 2}
 
-        p_1 = dpars_liver(p_1 | p_common, kinetics=self._state['liver'])
-        p_2 = dpars_liver(p_2 | p_common, kinetics=self._state['liver'])
+        p_1 |= self._dpars.run(p_1 | p_common)
+        p_2 |= self._dpars.run(p_2 | p_common)
 
         p_1 = {Qty(k, index=1).key: v for k, v in p_1.items() if k not in p_common and k not in {'v_h'}}
         p_2 = {Qty(k, index=2).key: v for k, v in p_2.items() if k not in p_common and k not in {'v_h'}}

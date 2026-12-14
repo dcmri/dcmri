@@ -275,6 +275,7 @@ from dcmri.modules_tissues.tissue_x import (
     WaterExchangeTissueX,
 )
 from dcmri.modules_tissues.liver import (
+    KineticsLiver,
     RelaxivityLiver,
     WaterExchangeLiver,
 )

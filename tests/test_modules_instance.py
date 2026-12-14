@@ -19,8 +19,16 @@ def _test_instance(cls: type[dc.Module], state: dict):
     except RuntimeError as e:
         print(e)
         return
-    model.plot(results, data)
+    model.plot(data, results)
 
+
+def _test_kinetics_tissue_x():
+    state = {'kinetics': 'NX'}
+    _test_instance(dc.KineticsTissueX, state)
+
+def _test_kinetics_liver():
+    state = {'whole_body': False, 'kinetics': '2I-IC-HF', 'non_stationary': 'U'}
+    _test_instance(dc.KineticsLiver, state)
 
 def _test_flux_aorta_instance():
     state = {'organs': 'comp', 'heartlung': 'chain', 'renal_arteries': 'pass', 'kidneys': 'pass', 'liver': 'pass', 'lagut': 'plucom', 'veins': 'comp', 'bolus': 'dual', 'bolus_dispersion': 'comp'}
@@ -87,7 +95,7 @@ def _test_inverse_aorta():
     _test_instance(dc.InverseAorta, state)
 
 def _test_inverse_aorta_liver_drug():
-    state = {'inflow': 'pool', 'sequence': 'ZTE-3D-SPGR-SSI', 'tof_corr': False, 'magnitude': True, 'trigger': True, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'double', 'heartlung': 'pfcomp', 'organs': '2cxm', 'lagut': 'plucom', 'liver': '1I-IC', 'non_stationary': None, 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin', 'estimate_bat': 'none'}
+    state = {'inflow': 'pool', 'sequence': 'ZTE-3D-SPGR-SSI', 'tof_corr': False, 'magnitude': True, 'trigger': True, 'calibrate': False, 'water_exchange': 'F', 'baseline': 'literature', 'bolus': 'double', 'heartlung': 'pfcomp', 'organs': '2cxm', 'lagut': 'plucom', 'liver': '1I-IC-U', 'non_stationary': 'UE', 't1_relaxation_ao': 'lin', 't1_relaxation_li': 'lin', 't2_relaxation_ao': 'lin', 't2_relaxation_li': 'lin', 't2s_relaxation_ao': 'lin', 't2s_relaxation_li': 'lin', 'estimate_bat': 'none'}
     _test_instance(dc.InverseAortaLiverDrug, state)
 
 def _test_inverse_aorta_liver_split():
@@ -123,6 +131,8 @@ def _test_dro_parker():
     _test_instance(dc.Parker, state)
 
 if __name__ == '__main__':
+    #_test_kinetics_tissue_x()
+    # _test_kinetics_liver()
     # _test_dro_parker()
     # _test_inverse_tissue_ls()
     # _test_inverse_tissue_x()
@@ -131,7 +141,7 @@ if __name__ == '__main__':
     # _test_inverse_kidney()
     # _test_inverse_aorta_liver_split_drug()
     # _test_inverse_aorta_liver_split()
-    # _test_inverse_aorta_liver_drug()
+    _test_inverse_aorta_liver_drug()
     # _test_inverse_aorta()
     # _test_inverse_aorta_liver()
     # _test_inverse_aorta_portal_liver()

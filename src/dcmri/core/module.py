@@ -227,8 +227,20 @@ class Module:
             if external_key in state:
                  mapped_state[internal_key] = state[external_key]
         return mapped_state
+
+    def _map_inputs(self, data: dict | None) -> dict:
+        if data is None:
+            return None
+        mapped_data = {}
+        for internal_key, value in data.items():
+            if internal_key in self._imap:
+                external_key = self._imap[internal_key]
+            else:
+                external_key = internal_key
+            mapped_data[external_key] = value
+        return mapped_data
     
-    def _map_data(self, data: dict | None, to='internal') -> dict:
+    def _map_data(self, data: dict | None, to='internal', all=True) -> dict:
         """Translate external data to a dictionary with internal input names.
 
         Args:
@@ -255,7 +267,7 @@ class Module:
                 # Map from external to internal
                 if external_key in data:
                     mapped_data[internal_key] = data[external_key]
-                else:
+                elif all:
                     raise ValueError(f'Missing input {external_key} in Module {self.__class__.__name__}')
             else:
                 # Map from internal to external
@@ -267,7 +279,7 @@ class Module:
         return mapped_data
 
 
-    def _map_results(self, results: dict | None, to='external') -> dict:
+    def _map_results(self, results: dict | None, to='external', all=True) -> dict:
         """Translate internal results to a dictionary with external output names.
 
         Args:
@@ -290,7 +302,7 @@ class Module:
             if to=='external':
                 if internal_key in results:
                     mapped_results[external_key] = results[internal_key]
-                else:
+                elif all:
                     raise ValueError(f'Output {internal_key} not returned by {self.__class__.__name__}._run().')
             # Map from external to internal
             else:
@@ -327,7 +339,7 @@ class Module:
 
     def _plot(self, data: dict=None, results: dict=None, **kwargs):
         """Optional plotting function"""
-        print(f'No _plot() function defined in Module {self.__class__.__name__}')
+        return
 
 
     def _inputs(self) -> set: 

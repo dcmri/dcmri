@@ -6,7 +6,8 @@ import matplotlib.pyplot as plt
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.functions_utils.fit import train_brute
-from dcmri.functions_kinetics.liver import dpars_liver
+
+from dcmri.modules_tissues.liver import KineticsLiver
 from dcmri.modules_forward.liver import Liver as ForwardModel
 
 options = deepcopy(ForwardModel._options) 
@@ -19,9 +20,11 @@ class InverseLiver(Module):
     _default_state = default_state
 
     def _init(self):
+        self._dpars = KineticsLiver().map(smap={'kinetics':'liver'}).set({'whole_body': True})
         self._forward = ForwardModel()
 
     def _set(self, state:dict=None):
+        self._dpars.set(state)
         self._forward.set(state)
 
     def _predict(self, p):
@@ -48,7 +51,7 @@ class InverseLiver(Module):
     def _pder(self, p, popt):
         data = p | popt
         p = {k: v for k, v in data.items() if Qty(k).group in ['physiological', 'whole-body']}
-        p = dpars_liver(p, kinetics=self._state['kinetics'])
+        p |= self._dpars.run(p)
         return p | popt
 
     def _run(self, p: dict=None, **kwargs) -> dict:

@@ -122,6 +122,13 @@ class InverseKidney(Module):
         return pred['S_ki'][:, :, :len(p['tS_ki'])].reshape(-1)
 
     def _preproc(self, p):
+        # Initialize pfree if needed
+        if p['pfree'] is None:
+            p['pfree'] = self._pfree() 
+        else:
+            p['pfree'] = self._map_data(p['pfree'], all=False)
+        p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
+
         # Reshape signal if needed
         if p['S_ki'].ndim == 1:
             p['S_ki'] = p['S_ki'].reshape(1, 1, -1)
@@ -137,9 +144,13 @@ class InverseKidney(Module):
             tmax = max(p['tS_ar']) + 2 * (tr + p['dt'])
             t = np.arange(0, tmax, p['dt'])
             c_ar = self._sig2conc.run(p | {'S': p['S_ar'], 'R1b': p['R1_b']})['C']
-            p['c_ar'] = np.interp(t, p['tS_ar'], c_ar)            
+            p['c_ar'] = np.interp(t, p['tS_ar'], c_ar)  
 
     def pfree(self):
+        pfree = self._pfree()    
+        return self._map_data(pfree, to='external')      
+
+    def _pfree(self):
         inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         if not self._state['calibrate']:
@@ -155,15 +166,14 @@ class InverseKidney(Module):
     def _run(self, p: dict=None, **kwargs) -> dict:
         self._preproc(p)
 
-        # Initialize pfree if needed
-        if p['pfree'] is None:
-            p['pfree'] = self.pfree() 
-        p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
-
         # Compute inverse
         signal = p['S_ki']
         output = train_brute(self._predict, signal, p, p['pfree'], **kwargs)
         output['pars'] = self._pder(p | output['popt'])
+
+        # Map parameters
+        for key in ['popt', 'psdev', 'pars']:
+            output[key] = self._map_inputs(output[key])
 
         return p | output # include c_ar
 
@@ -205,7 +215,7 @@ class InverseKidney(Module):
 
 
     def _plot(self, data: dict=None, results:dict=None, xlim:list=None, fname:str=None, show=True):
-        p = data | results['pars']
+        p = data | self._map_data(results['pars'], all=False)
         self._preproc(p)
         pred = self._forward.run(p)
 

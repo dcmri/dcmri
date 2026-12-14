@@ -1,4 +1,3 @@
-import copy
 from typing import Optional
 
 import numpy as np
@@ -52,113 +51,11 @@ PARAMETERS = {
 }
 
 
+
 def _div(a, b):
     with np.errstate(divide='ignore', invalid='ignore'):
         return np.divide(a, b)
 
-
-# TODO: This needs to be a module configured by kinetic model
-def dpars_liver(p, kinetics=None) -> dict:
-
-    H = p['H'] if 'H' in p else 0.45
-    
-    p = copy.deepcopy(p)
-        
-    # Non-stationary options
-
-    if {'fCO_li', 'CO', 'vol_li'}.issubset(p):
-        p['F_b_li'] = p['fCO_li'] * p['CO'] / p['vol_li']
-        p['F_p_li'] = p['F_b_li'] * (1 - H)
-
-    if {'F_p_li', 'Ei_li', 'Ef_li'}.issubset(p):
-        p['ki_e2h'] = _div(p['F_p_li'] * p['Ei_li'], 1 - p['Ei_li'])
-        p['kf_e2h'] = _div(p['F_p_li'] * p['Ef_li'], 1 - p['Ef_li'])
-
-    if {'Ei_li', 'Ef_li'}.issubset(p):
-        p['E_li'] = np.mean([p['Ei_li'], p['Ef_li']])
-
-    if {'ki_e2h', 'kf_e2h'}.issubset(p):
-        p['k_e2h'] = np.mean([p['ki_e2h'], p['kf_e2h']])
-        p['kc_e2h'] = p['kf_e2h'] - p['ki_e2h']
-
-    if {'Ti_h', 'Tf_h'}.issubset(p):
-        p['T_h'] = np.mean([p['Ti_h'], p['Tf_h']])
-    
-    if {'Ti_h', 'Tf_h', 'v_e_li'}.issubset(p):
-        v_h = 1 - p['v_e_li'] / (1 - H)
-        p['ki_h2b'] = _div(v_h, p['Ti_h'])
-        p['kf_h2b'] = _div(v_h, p['Tf_h'])
-
-    # Dual-inlet models
-    if {'F_p_li', 'ffa'}.issubset(p):
-        p['F_p_ar'] = p['F_p_li'] * p['ffa']
-        p['F_p_pv'] = p['F_p_li'] * (1 - p['ffa'])
-
-    # Kinetic models
-    
-    if kinetics in ['1I-EC', '2I-EC']:
-        p['T_e_li'] = _div(p['v_e_li'], p['F_p_li'])
-
-    if kinetics in ['1I-ICK', '1I-ICK-U']:
-        p['E_li'] = _div(p['k_e2h'], p['k_e2h'] + p['F_p_li'])
-        p['v_h'] = 1 - p['v_e_li']
-        p['T_h'] = _div(p['v_h'], p['k_h2b'])
-        v_e_app = p['v_e_li'] * (1 - p['E_li'])
-        p['Ktrans_li'] = p['F_p_li'] * p['E_li']
-        p['T_e_li'] = _div(v_e_app, p['F_p_li'])
-        p['K_e2h'] = _div(p['k_e2h'], p['v_e_li'])
-        p['K_h2b'] = _div(1, p['T_h'])
-
-    # if kinetics in ['1I-ICK', '1I-ICK-U']:
-    #     p['Ei_li'] = _div(p['ki_e2h'], p['ki_e2h'] + p['F_p_li'])
-    #     p['Ef_li'] = _div(p['kf_e2h'], p['kf_e2h'] + p['F_p_li'])
-
-    if kinetics in ['1I-IC', '2I-IC']:
-        p['Ktrans_li'] = p['E_li'] * p['F_p_li']
-        p['k_e2h'] = _div(p['F_p_li'] * p['E_li'], 1 - p['E_li'])
-        p['T_e_li'] = _div(p['v_e_li'], p['F_p_li'] + p['k_e2h'])
-        p['K_e2h'] = _div(p['k_e2h'], p['v_e_li'])
-        p['v_h'] = 1 - p['v_e_li'] / (1 - H)
-        p['k_h2b'] = _div(p['v_h'], p['T_h']) 
-        p['K_h2b'] = _div(1, p['T_h'])
-        
-    if kinetics in ['1I-IC-HF', '1I-IC-D', '2I-IC-HF']:
-        p['v_h'] = 1 - p['v_e_li'] / (1 - H)
-        p['k_h2b'] = _div(p['v_h'], p['T_h']) 
-        p['K_h2b'] = _div(1, p['T_h'])
-
-    if kinetics in ['1I-IC-HF', '2I-IC-HF']: #, '1I-IC-HFD']:
-        p['K_e2h'] = _div(p['k_e2h'], p['v_e_li'])
-        p['v_h'] = 1 - p['v_e_li'] / (1 - H)
-        p['k_h2b'] = _div(p['v_h'], p['T_h'])
-        p['K_h2b'] = _div(1, p['T_h'])
-
-    # if kinetics in ['1I-IC-HFDU']:
-    #     p['K_e2h'] = _div(p['k_e2h'], p['v_e_li'])
-    #     p['v_h'] = 1 - p['v_e_li'] / (1 - H)
-        
-    if kinetics == '2I-IC-U':
-        p['v_h'] = 1 - p['v_e_li'] / (1 - H)
-        p['Ktrans_li'] = p['E_li'] * p['F_p_li']
-        p['k_e2h'] = _div(p['F_p_li'] * p['E_li'], 1 - p['E_li'])
-        p['K_e2h'] = _div(p['k_e2h'], p['v_e_li'])
-        p['T_e_li'] = _div(p['v_e_li'], p['F_p_li'] + p['k_e2h'])
-
-    if kinetics in ['2I-EC', '2I-IC', '2I-IC-U']:
-        p['F_p_la'] = p['ffa'] * p['F_p_li']
-        p['F_p_pv'] = (1 - p['ffa']) * p['F_p_li']
-
-    if {'k_e2h', 'vol_li'}.issubset(p):
-        p['CL_p'] = p['k_e2h'] * p['vol_li']
-
-    return p
-    
-
-
-
-
-
-# --- Liver kinetic models ---
 
 
 
