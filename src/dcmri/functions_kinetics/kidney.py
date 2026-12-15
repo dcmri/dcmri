@@ -4,18 +4,20 @@ import numpy as np
 import dcmri.functions_kinetics.blocks as pk
 
 
+# TODO ki notations
+
 PARAMETERS = {
-    '2CF': ['F_p', 'v_p', 'FF', 'T_u'],
-    '2PF': ['F_p', 'v_p', 'FF', 'T_u'],
-    'CCF': ['F_p', 'v_p', 'D_p', 'FF', 'T_u'],
-    'PCCF': ['F_p', 'v_p', 'D_p', 'FF', 'T_u'],
-    'PCF': ['F_p', 'v_p', 'FF', 'T_u'],
-    'CPF': ['F_p', 'v_p', 'FF', 'T_u'],
-    '2CFU': ['F_p', 'v_p', 'FF'],
-    '2PFU': ['F_p', 'v_p', 'FF'],
-    'FN': ['F_p', 'v_p', 'FF', 'h_u'],
-    'HF': ['v_p', 'F_u', 'T_u'],
-    'HFU': ['v_p', 'F_u'],
+    'CCF': ['F_p_ki', 'v_p_ki', 'FF', 'T_u', 'D_p_ki'],
+    'PCCF': ['F_p_ki', 'v_p_ki', 'FF', 'T_u', 'D_p_ki'],
+    '2CF': ['F_p_ki', 'v_p_ki', 'FF', 'T_u'],
+    '2PF': ['F_p_ki', 'v_p_ki', 'FF', 'T_u'],
+    'PCF': ['F_p_ki', 'v_p_ki', 'FF', 'T_u'],
+    'CPF': ['F_p_ki', 'v_p_ki', 'FF', 'T_u'],
+    '2CFU': ['F_p_ki', 'v_p_ki', 'FF'],
+    '2PFU': ['F_p_ki', 'v_p_ki', 'FF'],
+    'FN': ['F_p_ki', 'v_p_ki', 'FF', 'h_u'],
+    'HF': ['v_p_ki', 'F_u', 'T_u'],
+    'HFU': ['v_p_ki', 'F_u'],
 }
 
 VASCULAR_MODEL = {
@@ -33,99 +35,12 @@ VASCULAR_MODEL = {
 }
 
 CM_PARAMETERS = {
-    '7C': {'F_p', 'E_ki', 'ffc', 'T_gc', 'T_pcv', 'T_pt', 'T_lh', 'T_dt', 'T_cd'},
+    '7C': {'F_p_ki', 'E_ki', 'ffc', 'T_gc', 'T_pcv', 'T_pt', 'T_lh', 'T_dt', 'T_cd'},
 }
 
 
-def _div(a, b):
-    with np.errstate(divide='ignore', invalid='ignore'):
-        return np.divide(a, b)
-    
 
-def dpars_kidney(p, kinetics='2CF', H=0.45) -> dict:
-
-    p = copy.deepcopy(p)
-
-    if {'F_p'}.issubset(p):
-        p['F_b'] = _div(p['F_p'], 1 - H)
-
-    if {'v_p', 'F_p', 'T_u'}.issubset(p):
-        p['T_p'] = _div(p['v_p'], p['F_p']+p['F_u'])
-
-    if {'v_p', 'F_p'}.issubset(p):
-        p['T_b'] = _div(p['v_p'], p['F_p'])
-
-    if {'FF', 'F_p'}.issubset(p):
-        p['F_u'] = p['FF'] * p['F_p']
-        p['E_ki'] = _div(p['F_u'], p['F_u'] + p['F_p'])
-        
-    if {'F_u', 'vol_ki'}.issubset(p):
-        p['GFR'] = p['F_u'] * p['vol_ki']  
-
-    if {'F_p', 'vol_ki'}.issubset(p):
-        p['BF_ki'] = _div(p['F_p'] * p['vol_ki'], 1-H)
-        p['PF_ki'] = p['F_p']*p['vol_ki']
-
-    if {'FF'}.issubset(p):
-        p['E_ki'] = p['FF'] / (1 + p['FF'])
-
-    if {'ffc', 'E_ki', 'F_p'}.issubset(p):
-        p['F_b_km'] = (1 - p['ffc']) * (1 - p['E_ki']) * p['F_p'] / (1 - H)
-
-    if {'F_b_km', 'vol_km'}.issubset(p):
-        p['BF_km'] = p['F_b_km'] * p['vol_km']
-
-    if {'FF', 'F_p_ki'}.issubset(p):
-        p['F_u_ki'] = p['FF'] * p['F_p_ki']
-
-    if {'FF', 'F_p_ki', 'vol_ki'}.issubset(p):
-        p['GFR'] = p['FF'] * p['F_p_ki'] * p['vol_ki']
-
-    if {'fCO_ki', 'CO'}.issubset(p):
-        p['PF_ki'] = (1 - p['H']) * p['fCO_ki'] * p['CO']
-
-    # Left and right
-
-    if {'DRPF', 'PF_ki'}.issubset(p):
-        p['PF_lk'] = p['DRPF'] * p['PF_ki']
-        p['PF_rk'] = (1 - p['DRPF']) * p['PF_ki']
-
-    if {'FF_lk', 'PF_lk'}.issubset(p):
-        p['GFR_lk'] = p['FF_lk'] * p['PF_lk']
-
-    if {'FF_rk', 'PF_rk'}.issubset(p):
-        p['GFR_rk'] = p['FF_rk'] * p['PF_rk']
-
-    if {'PF_lk', 'vol_lk'}.issubset(p):
-        p['F_p_lk'] = p['PF_lk'] / p['vol_lk']
-
-    if {'PF_rk', 'vol_rk'}.issubset(p):
-        p['F_p_rk'] = p['PF_rk'] / p['vol_rk']
-
-    if {'v_p_lk', 'F_p_lk'}.issubset(p):
-        p['T_p_lk'] = p['v_p_lk'] / p['F_p_lk']
-
-    if {'v_p_rk', 'F_p_rk'}.issubset(p):
-        p['T_p_rk'] = p['v_p_rk'] / p['F_p_rk']
-
-    if {'FF_lk'}.issubset(p):
-        p['E_lk'] = p['FF_lk'] / (1 + p['FF_lk'])
-
-    if {'FF_rk'}.issubset(p):
-        p['E_rk'] = p['FF_rk'] / (1 + p['FF_rk'])
-
-    if {'PF_rk', 'PF_lk'}.issubset(p):
-        p['PF_ki'] = p['PF_rk'] + p['PF_lk']
-
-    if {'GFR_rk', 'GFR_lk'}.issubset(p):
-        p['GFR'] = p['GFR_rk'] + p['GFR_lk']
-        p['DRF'] = p['GFR_lk'] / p['GFR']
-
-    return p
-
-
-
-def conc_kidney_2cf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
+def conc_kidney_2cf(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, FF=None, T_u=None):
     """
     Two-compartment filtration model for kidney tissue concentration.
 
@@ -146,13 +61,13 @@ def conc_kidney_2cf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), representing 
-        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p). 
+        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p_ki). 
         Defaults to None.
     T_u : float, optional
         Tubular transit time (sec). Defaults to None.
@@ -175,32 +90,32 @@ def conc_kidney_2cf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     >>> import dcmri as dc
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_2cf(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2, T_u=25.0)
+    >>> dc.conc_kidney_2cf(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2, T_u=25.0)
     array([[0.        , 0.17904154, 0.34302271, 0.37492074, 0.2604166 ],
            [0.        , 0.02794652, 0.16515698, 0.36177205, 0.46591827]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_comp(F_p * ca, t=t, dt=dt, T=T_p)
-    cp = Cp/v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_comp(F_p_ki * ca, t=t, dt=dt, T=T_p)
+    cp = Cp/v_p_ki
     Ct = pk.conc_comp(F_u * cp, t=t, dt=dt, T=T_u)
     return np.stack((Cp, Ct))
 
-# def conc_kidney_3cf(ca, t=None, dt=1.0, F_p=None, vgp=None, v_pp=None, FF=None, T_u=None):
+# def conc_kidney_3cf(ca, t=None, dt=1.0, F_p_ki=None, vgp=None, v_p_kip=None, FF=None, T_u=None):
 #     ca = np.array(ca)
-#     F_u = FF * F_p # Tubular flow
-#     E = F_u / (F_u + F_p)
-#     Jgp = F_p * ca # influx in glomerular plasma
+#     F_u = FF * F_p_ki # Tubular flow
+#     E = F_u / (F_u + F_p_ki)
+#     Jgp = F_p_ki * ca # influx in glomerular plasma
     
 #     # Concentration at the peritubular inlet
-#     Tg = vgp / (F_p - F_u)
+#     Tg = vgp / (F_p_ki - F_u)
 #     Cgp = (1 - E) * pk.conc_comp(Jgp, Tg, t=t, dt=dt)
 #     cgp = Cgp / vgp 
 
 #     # Peritubular concentration
-#     Tpp = v_pp / F_p
-#     Jpp = (F_p - F_u) * cgp
+#     Tpp = v_p_kip / F_p_ki
+#     Jpp = (F_p_ki - F_u) * cgp
 #     Cpp = pk.conc_comp(Jpp, Tpp, t=t, dt=dt)
 
 #     # Concentration at the tubular inlet
@@ -213,7 +128,7 @@ def conc_kidney_2cf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
 
 #     return np.stack((Cgp, Cpp, Ct))
 
-def conc_kidney_2pf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
+def conc_kidney_2pf(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, FF=None, T_u=None):
     """
     Two-plug flow filtration model for kidney tissue concentration.
 
@@ -236,13 +151,13 @@ def conc_kidney_2pf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), representing 
-        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p). 
+        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p_ki). 
         Defaults to None.
     T_u : float, optional
         Tubular transit time (sec). Defaults to None.
@@ -265,19 +180,19 @@ def conc_kidney_2pf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     >>> import dcmri as dc
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_2pf(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2, T_u=25.0)
+    >>> dc.conc_kidney_2pf(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2, T_u=25.0)
     array([[0.        , 0.1875    , 0.375     , 0.46875   , 0.40625   ],
            [0.        , 0.03125   , 0.21875   , 0.546875  , 0.77604167]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_plug(F_p * ca, t=t, dt=dt, T=T_p)
-    cp = Cp/v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_plug(F_p_ki * ca, t=t, dt=dt, T=T_p)
+    cp = Cp/v_p_ki
     Ct = pk.conc_plug(F_u * cp, t=t, dt=dt, T=T_u)
     return np.stack((Cp, Ct))
 
-def conc_kidney_ccf(ca, t=None, dt=1.0, F_p=None, v_p=None, D_p=None, FF=None, T_u=None):
+def conc_kidney_ccf(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, D_p_ki=None, FF=None, T_u=None):
     """
     Chain-compartment filtration model for kidney tissue concentration.
 
@@ -298,15 +213,15 @@ def conc_kidney_ccf(ca, t=None, dt=1.0, F_p=None, v_p=None, D_p=None, FF=None, T
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
-    D_p : float, optional
+    D_p_ki : float, optional
         Plasma dispersion. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), representing 
-        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p). 
+        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p_ki). 
         Defaults to None.
     T_u : float, optional
         Tubular transit time (sec). Defaults to None.
@@ -329,19 +244,19 @@ def conc_kidney_ccf(ca, t=None, dt=1.0, F_p=None, v_p=None, D_p=None, FF=None, T
     >>> import dcmri as dc
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_2cf(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2, T_u=25.0)
+    >>> dc.conc_kidney_2cf(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2, T_u=25.0)
     array([[0.        , 0.17904154, 0.34302271, 0.37492074, 0.2604166 ],
            [0.        , 0.02794652, 0.16515698, 0.36177205, 0.46591827]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_chain(F_p * ca, t=t, dt=dt, T=T_p, D=D_p)
-    cp = Cp / v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_chain(F_p_ki * ca, t=t, dt=dt, T=T_p, D=D_p_ki)
+    cp = Cp / v_p_ki
     Ct = pk.conc_comp(F_u * cp, t=t, dt=dt, T=T_u)
     return np.stack((Cp, Ct))
 
-def conc_kidney_pccf(ca, t=None, dt=1.0, F_p=None, v_p=None, D_p=None, FF=None, T_u=None):
+def conc_kidney_pccf(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, D_p_ki=None, FF=None, T_u=None):
     """
     Chain-compartment filtration model for kidney tissue concentration.
 
@@ -362,15 +277,15 @@ def conc_kidney_pccf(ca, t=None, dt=1.0, F_p=None, v_p=None, D_p=None, FF=None, 
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
-    D_p : float, optional
+    D_p_ki : float, optional
         Plasma dispersion. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), representing 
-        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p). 
+        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p_ki). 
         Defaults to None.
     T_u : float, optional
         Tubular transit time (sec). Defaults to None.
@@ -393,19 +308,19 @@ def conc_kidney_pccf(ca, t=None, dt=1.0, F_p=None, v_p=None, D_p=None, FF=None, 
     >>> import dcmri as dc
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_2cf(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2, T_u=25.0)
+    >>> dc.conc_kidney_2cf(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2, T_u=25.0)
     array([[0.        , 0.17904154, 0.34302271, 0.37492074, 0.2604166 ],
            [0.        , 0.02794652, 0.16515698, 0.36177205, 0.46591827]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_pfcomp(F_p * ca, t=t, dt=dt, T=T_p, D=D_p)
-    cp = Cp / v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_pfcomp(F_p_ki * ca, t=t, dt=dt, T=T_p, D=D_p_ki)
+    cp = Cp / v_p_ki
     Ct = pk.conc_comp(F_u * cp, t=t, dt=dt, T=T_u)
     return np.stack((Cp, Ct))
 
-def conc_kidney_cpf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
+def conc_kidney_cpf(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, FF=None, T_u=None):
     """
     Compact parallel filtration model for kidney tissue concentration.
 
@@ -427,13 +342,13 @@ def conc_kidney_cpf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), representing 
-        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p). 
+        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p_ki). 
         Defaults to None.
     T_u : float, optional
         Tubular transit time (sec). Defaults to None.
@@ -456,19 +371,19 @@ def conc_kidney_cpf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     >>> import dcmri as dc
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_cpf(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2, T_u=25.0)
+    >>> dc.conc_kidney_cpf(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2, T_u=25.0)
     array([[0.        , 0.17904154, 0.34302271, 0.37492074, 0.2604166 ],
            [0.        , 0.02984026, 0.20386168, 0.47331263, 0.57377171]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_comp(F_p * ca, t=t, dt=dt, T=T_p)
-    cp = Cp/v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_comp(F_p_ki * ca, t=t, dt=dt, T=T_p)
+    cp = Cp/v_p_ki
     Ct = pk.conc_plug(F_u * cp, t=t, dt=dt, T=T_u)
     return np.stack((Cp, Ct))
 
-def conc_kidney_pcf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
+def conc_kidney_pcf(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, FF=None, T_u=None):
     """
     Compact parallel filtration model for kidney tissue concentration.
 
@@ -490,13 +405,13 @@ def conc_kidney_pcf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), representing 
-        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p). 
+        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p_ki). 
         Defaults to None.
     T_u : float, optional
         Tubular transit time (sec). Defaults to None.
@@ -519,19 +434,19 @@ def conc_kidney_pcf(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None, T_u=None):
     >>> import dcmri as dc
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_cpf(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2, T_u=25.0)
+    >>> dc.conc_kidney_cpf(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2, T_u=25.0)
     array([[0.        , 0.17904154, 0.34302271, 0.37492074, 0.2604166 ],
            [0.        , 0.02984026, 0.20386168, 0.47331263, 0.57377171]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_plug(F_p * ca, t=t, dt=dt, T=T_p)
-    cp = Cp/v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_plug(F_p_ki * ca, t=t, dt=dt, T=T_p)
+    cp = Cp/v_p_ki
     Ct = pk.conc_comp(F_u * cp, t=t, dt=dt, T=T_u)
     return np.stack((Cp, Ct))
 
-def conc_kidney_2pfu(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None):
+def conc_kidney_2pfu(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, FF=None):
     """
     Two-plug flow filtration model with uptake for kidney tissue concentration.
 
@@ -554,14 +469,14 @@ def conc_kidney_2pfu(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), 
         representing the ratio of glomerular filtration (or irreversible tissue 
-        uptake) rate to the plasma flow (`F_p`). Defaults to None.
+        uptake) rate to the plasma flow (`F_p_ki`). Defaults to None.
 
     Returns
     -------
@@ -582,19 +497,19 @@ def conc_kidney_2pfu(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None):
     >>> import numpy as np
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_2pfu(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2)
+    >>> dc.conc_kidney_2pfu(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2)
     array([[0.      , 0.1875  , 0.375   , 0.46875 , 0.40625 ],
            [0.      , 0.03125 , 0.21875 , 0.640625, 1.515625]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_plug(F_p * ca, t=t, dt=dt, T=T_p)
-    cp = Cp/v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_plug(F_p_ki * ca, t=t, dt=dt, T=T_p)
+    cp = Cp/v_p_ki
     Ct = pk.conc_trap(F_u * cp, t=t, dt=dt)
     return np.stack((Cp, Ct))
 
-def conc_kidney_2cfu(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None):
+def conc_kidney_2cfu(ca, t=None, dt=1.0, F_p_ki=None, v_p_ki=None, FF=None):
     """
     Two-compartment filtration model with uptake for kidney tissue concentration.
 
@@ -617,14 +532,14 @@ def conc_kidney_2cfu(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), 
         representing the ratio of glomerular filtration (or irreversible tissue 
-        uptake) rate to the plasma flow (`F_p`). Defaults to None.
+        uptake) rate to the plasma flow (`F_p_ki`). Defaults to None.
 
     Returns
     -------
@@ -645,19 +560,19 @@ def conc_kidney_2cfu(ca, t=None, dt=1.0, F_p=None, v_p=None, FF=None):
     >>> import numpy as np
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_2cfu(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2)
+    >>> dc.conc_kidney_2cfu(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2)
     array([[0.        , 0.17904154, 0.34302271, 0.37492074, 0.2604166 ],
            [0.        , 0.02984026, 0.20386168, 0.5628334 , 1.19817074]])
     """
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_comp(F_p * ca, t=t, dt=dt, T=T_p)
-    cp = Cp/v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_comp(F_p_ki * ca, t=t, dt=dt, T=T_p)
+    cp = Cp/v_p_ki
     Ct = pk.conc_trap(F_u * cp, t=t, dt=dt)
     return np.stack((Cp, Ct))
 
-def conc_kidney_hf(ca, t=None, dt=1.0, v_p=None, F_u=None, T_u=None):
+def conc_kidney_hf(ca, t=None, dt=1.0, v_p_ki=None, F_u=None, T_u=None):
     """
     High-flow filtration model for kidney tissue concentration.
 
@@ -679,7 +594,7 @@ def conc_kidney_hf(ca, t=None, dt=1.0, v_p=None, F_u=None, T_u=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     F_u : float, optional
         Tubular clearance rate or flow (mL/sec/cm3). Corresponds to the 
@@ -707,16 +622,16 @@ def conc_kidney_hf(ca, t=None, dt=1.0, v_p=None, F_u=None, T_u=None):
     >>> import numpy as np
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_hf(ca, t=t, v_p=0.15, F_u=0.01, T_u=25.0)
+    >>> dc.conc_kidney_hf(ca, t=t, v_p_ki=0.15, F_u=0.01, T_u=25.0)
     array([[0.15      , 0.3       , 0.45      , 0.45      , 0.3       ],
            [0.        , 0.06873075, 0.25486161, 0.47826229, 0.56373871]])
     """
     ca = np.array(ca)
-    Cp = v_p * ca
+    Cp = v_p_ki * ca
     Ct = pk.conc_comp(F_u * ca, t=t, dt=dt, T=T_u)
     return np.stack((Cp, Ct))
 
-def conc_kidney_hfu(ca, t=None, dt=1.0, v_p=None, F_u=None):
+def conc_kidney_hfu(ca, t=None, dt=1.0, v_p_ki=None, F_u=None):
     """
     High-flow filtration model with uptake for kidney tissue concentration.
 
@@ -738,7 +653,7 @@ def conc_kidney_hfu(ca, t=None, dt=1.0, v_p=None, F_u=None):
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     F_u : float, optional
         Tubular clearance or uptake rate (mL/sec/cm3). Corresponds to the 
@@ -764,16 +679,16 @@ def conc_kidney_hfu(ca, t=None, dt=1.0, v_p=None, F_u=None):
     >>> import numpy as np
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
-    >>> dc.conc_kidney_hfu(ca, t=t, v_p=0.15, F_u=0.01)
+    >>> dc.conc_kidney_hfu(ca, t=t, v_p_ki=0.15, F_u=0.01)
     array([[0.15 , 0.3  , 0.45 , 0.45 , 0.3  ],
            [0.   , 0.075, 0.325, 0.775, 1.525]])
     """
     ca = np.array(ca)
-    Cp = v_p * ca
+    Cp = v_p_ki * ca
     Ct = pk.conc_trap(F_u*ca, t=t, dt=dt)
     return np.stack((Cp, Ct))
 
-def conc_kidney_fn(ca, t=None, dt=1.0, h_u=None, TT=None, F_p=None, v_p=None, FF=None):
+def conc_kidney_fn(ca, t=None, dt=1.0, h_u=None, TT=None, F_p_ki=None, v_p_ki=None, FF=None):
     """
     Free nephron filtration model for kidney tissue concentration.
 
@@ -802,13 +717,13 @@ def conc_kidney_fn(ca, t=None, dt=1.0, h_u=None, TT=None, F_p=None, v_p=None, FF
         If None, it is automatically generated as a linear space spanning from 
         0 to the maximum time point, containing one more element than `h_u`. 
         Defaults to None.
-    F_p : float, optional
+    F_p_ki : float, optional
         Plasma flow (mL/sec/cm3). Defaults to None.
-    v_p : float, optional
+    v_p_ki : float, optional
         Plasma volume fraction. Defaults to None.
     FF : float, optional
         Filtration fraction (dimensionless fraction between 0.0 and 1.0), representing 
-        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p). 
+        the ratio of glomerular filtration rate (GFR) to plasma flow (F_p_ki). 
         Defaults to None.
     h_u : array_like, optional
         The histogram heigh_us representing the relative distribution of transit 
@@ -834,7 +749,7 @@ def conc_kidney_fn(ca, t=None, dt=1.0, h_u=None, TT=None, F_p=None, v_p=None, FF
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
     >>> h_u = [0.1, 0.4, 0.3, 0.2] # Histogram of tubular transit times
-    >>> dc.conc_kidney_fn(ca, t=t, F_p=0.05, v_p=0.15, FF=0.2, h_u=h_u)
+    >>> dc.conc_kidney_fn(ca, t=t, F_p_ki=0.05, v_p_ki=0.15, FF=0.2, h_u=h_u)
     array([[0.        , 0.1875    , 0.375     , 0.46875   , 0.40625   ],
            [0.        , 0.00625   , 0.021875  , 0.040625  , 0.05260417]])
     """
@@ -847,16 +762,16 @@ def conc_kidney_fn(ca, t=None, dt=1.0, h_u=None, TT=None, F_p=None, v_p=None, FF
         nTT = 1 + np.size(h_u)
         TT = np.linspace(0, tmax, nTT)
     ca = np.array(ca)
-    F_u = FF * F_p
-    T_p = v_p / (F_p + F_u)
-    Cp = pk.conc_comp(F_p * ca, t=t, dt=dt, T=T_p)
-    cp = Cp/v_p
+    F_u = FF * F_p_ki
+    T_p = v_p_ki / (F_p_ki + F_u)
+    Cp = pk.conc_comp(F_p_ki * ca, t=t, dt=dt, T=T_p)
+    cp = Cp/v_p_ki
     Ct = pk.conc_free(F_u * cp, dt=dt, h=h_u, TT=TT, solver='step')
     return np.stack((Cp, Ct))
 
 
 
-def conc_kidney_cm9(ca, t=None, dt=1.0, F_p=None, E_ki=None, ffc=None, 
+def conc_kidney_cm9(ca, t=None, dt=1.0, F_p_ki=None, E_ki=None, ffc=None, 
                     T_gc=None, T_pcv=None, T_pt=None, T_lh=None, 
                     T_dt=None, T_cd=None):
     """
@@ -879,7 +794,7 @@ def conc_kidney_cm9(ca, t=None, dt=1.0, F_p=None, E_ki=None, ffc=None,
     dt : float, optional
         Spacing between time points for uniformly spaced data (sec). This 
         parameter is ignored if `t` is explicitly provided. Defaults to 1.0.
-    F_p : float, optional
+    F_p_ki : float, optional
         Total renal plasma flow (mL/sec/cm3). Defaults to None.
     E_ki : float, optional
         Glomerular extraction fraction (dimensionless fraction between 0.0 and 1.0), 
@@ -933,7 +848,7 @@ def conc_kidney_cm9(ca, t=None, dt=1.0, F_p=None, E_ki=None, ffc=None,
     >>> t = [0, 5, 15, 30, 60]
     >>> ca = [1, 2, 3, 3, 2]
     >>> params = {
-    ...     'F_p': 0.05, 'E_ki': 0.2, 'ffc': 0.8,
+    ...     'F_p_ki': 0.05, 'E_ki': 0.2, 'ffc': 0.8,
     ...     'T_gc': 2.0, 'T_pcv': 5.0, 'T_pt': 10.0,
     ...     'T_lh': 15.0, 'T_dt': 8.0, 'T_cd': 20.0
     ... }
@@ -951,7 +866,7 @@ def conc_kidney_cm9(ca, t=None, dt=1.0, F_p=None, E_ki=None, ffc=None,
     ca = np.array(ca)
     
     # Flux out of the glomeruli and arterial tree
-    Jg = pk.flux_comp(F_p * ca, t=t, dt=dt, T=T_gc)
+    Jg = pk.flux_comp(F_p_ki * ca, t=t, dt=dt, T=T_gc)
 
     # Flux out of the peritubular capillaries and venous system
     Jv = pk.flux_comp((1 - E_ki) * Jg, t=t, dt=dt, T=T_pcv)

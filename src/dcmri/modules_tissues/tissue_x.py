@@ -22,16 +22,32 @@ class KineticsTissueX(Module):
         'kinetics': '2CX', 
     }
     def _run(self, p):
+        H = p['H'] if 'H' in p else 0.45
+
+        if {'v_b'}.issubset(p):
+            p['v_p'] = (1 - H) * p['v_b']
+
+        if {'v_e', 'v_p'}.issubset(p):
+            p['v_i'] = p['v_e'] - p['v_p']
+
+        elif {'v_p', 'v_i'}.issubset(p):
+            p['v_e'] = p['v_p'] + p['v_i']
+
+        if {'v_b', 'v_i'}.issubset(p):
+            p['v_c'] = 1 - p['v_b'] - p['v_i']
+
+        if {'v_i', 'v_c'}.issubset(p):
+            p['v_ic'] = p['v_i'] + p['v_c']
 
         if self._state['kinetics'] == '2CX':
             p['v_bi'] = p['v_b'] + p['v_i']
             p['v_c'] = 1 - p['v_bi']
             p['v_bc'] = p['v_b'] + p['v_c']
-            p['v_p'] = (1 - p['H']) * p['v_b']
+            p['v_p'] = (1 - H) * p['v_b']
             p['v_e'] = p['v_p'] + p['v_i']
             p['v_ic'] = p['v_i'] + p['v_c']
 
-            p['F_p'] = (1 - p['H']) * p['F_b']
+            p['F_p'] = (1 - H) * p['F_b']
             p['Ktrans'] = div(p['F_p'] * p['PS'], p['F_p'] + p['PS'])
             p['E'] = div(p['PS'], p['F_p'] + p['PS'])
 
@@ -44,7 +60,7 @@ class KineticsTissueX(Module):
             p['v_bi'] = p['v_b'] + p['v_i']
             p['v_c'] = 1 - p['v_bi']
             p['v_bc'] = p['v_b'] + p['v_c']
-            p['v_p'] = (1 - p['H']) * p['v_b']
+            p['v_p'] = (1 - H) * p['v_b']
             p['v_e'] = p['v_p'] + p['v_i']
             p['v_ic'] = p['v_i'] + p['v_c']
 
@@ -53,9 +69,9 @@ class KineticsTissueX(Module):
             p['kep'] = div(1, p['T_i'])
 
         if self._state['kinetics'] == '2CU':
-            p['v_p'] = (1 - p['H']) * p['v_b']
+            p['v_p'] = (1 - H) * p['v_b']
 
-            p['F_p'] = (1 - p['H']) * p['F_b']
+            p['F_p'] = (1 - H) * p['F_b']
             p['Ktrans'] = div(p['F_p'] * p['PS'], p['F_p'] + p['PS'])
             p['E'] = div(p['PS'], p['F_p'] + p['PS'])
 
@@ -63,14 +79,14 @@ class KineticsTissueX(Module):
             p['T_b'] = div(p['v_b'], p['F_b'])
 
         if self._state['kinetics'] == 'HFU':
-            p['v_p'] = (1 - p['H']) * p['v_b']
+            p['v_p'] = (1 - H) * p['v_b']
             p['Ktrans'] = p['PS']
 
         if self._state['kinetics'] == 'WV':
             pass
 
         if self._state['kinetics'] == 'FX':
-            p['F_p'] = (1 - p['H']) * p['F_b']
+            p['F_p'] = (1 - H) * p['F_b']
 
         if self._state['kinetics'] == 'NX':
             p['T_b'] = div(p['v_b'], p['F_b'])
@@ -87,27 +103,45 @@ class KineticsTissueX(Module):
         return set(pk_tissue.CONC_PARAMETERS[self._state['kinetics']])
 
     def _outputs(self) -> set:
+        i = self._inputs()
+        o = set()
+
+        if {'v_b'}.issubset(i | o):
+            o |= {'v_p'}
+
+        if {'v_e', 'v_p'}.issubset(i | o):
+            o |= {'v_i'}
+
+        elif {'v_p', 'v_i'}.issubset(i | o):
+            o |= {'v_e'}
+
+        if {'v_b', 'v_i'}.issubset(i | o):
+            o |= {'v_c'}
+
+        if {'v_i', 'v_c'}.issubset(i | o):
+            o |= {'v_ic'}
+
         if self._state['kinetics'] == '2CX':
-            return {'v_bi', 'v_c', 'v_bc', 'v_p', 'v_e', 'v_ic', 
+            return o | {'v_bi', 'v_c', 'v_bc', 'v_p', 'v_e', 'v_ic', 
                     'F_p', 'Ktrans', 'E', 
                     'T_p', 'T_b', 'T_i', 'kep'}
         if self._state['kinetics'] == 'HF':
-            return {'v_bi', 'v_c', 'v_bc', 'v_p', 'v_e', 'v_ic', 
+            return o | {'v_bi', 'v_c', 'v_bc', 'v_p', 'v_e', 'v_ic', 
                     'Ktrans', 'T_i', 'kep'}
         if self._state['kinetics'] == '2CU':
-            return {'v_p', 
+            return o | {'v_p', 
                     'F_p', 'Ktrans', 'E', 
                     'T_p', 'T_b'}
         if self._state['kinetics'] == 'HFU':
-            return {'v_p', 'Ktrans'}
+            return o | {'v_p', 'Ktrans'}
         if self._state['kinetics'] == 'WV':
-            return {}
+            return o
         if self._state['kinetics'] == 'FX':
-            return {'F_p'}
+            return o | {'F_p'}
         if self._state['kinetics'] == 'NX':
-            return {'T_b'}
+            return o | {'T_b'}
         if self._state['kinetics'] == 'NXP':
-            return {'T_b'}
+            return o
         if self._state['kinetics'] == 'U':
             return {}
 

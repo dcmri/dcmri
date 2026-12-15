@@ -1,9 +1,12 @@
+from copy import deepcopy
+
 import numpy as np
 
-from dcmri.core.module import Module
+from dcmri.core.module import Module, InvalidState
 from dcmri.core.quantity import quantity_data
-from dcmri.functions_utils import const
 from dcmri.core.sequences import get_sequence
+from dcmri.functions_utils import const
+from dcmri.functions_kinetics.kidney import PARAMETERS, CM_PARAMETERS
 
 
 def div(a, b):
@@ -11,6 +14,162 @@ def div(a, b):
         return a / b if b != 0 else np.inf
     else:
         return a if b != 0 else np.nan
+
+
+class KineticsCortMed(Module):
+    _options = {
+        'kinetics': set(CM_PARAMETERS.keys()),
+    }
+    _default_state = {
+        'kinetics': '7C', 
+    }        
+    def _inputs(self) -> set:
+        model = self._state['kinetics']
+        inputs = set(CM_PARAMETERS[model])
+        return deepcopy(inputs)
+    
+    def _run(self, p):
+        H = p['H'] if 'H' in p else 0.45 # TODO: This needs to be set elsewhere
+
+        p['F_b_ki'] = div(p['F_p_ki'], 1 - H)
+        p['FF'] = div(p['E_ki'], 1 - p['E_ki'])
+        p['F_u'] = p['FF'] * p['F_p_ki']
+        p['F_b_km'] = (1 - p['ffc']) * (1 - p['E_ki']) * p['F_p_ki'] / (1 - H)
+
+        return p
+
+    def _outputs(self) -> set:
+        return {'F_b_ki', 'FF', 'F_u', 'F_b_km'}
+
+    def _data(self):
+        return quantity_data(self._inputs())
+
+
+class KineticsKidney(Module):
+    _options = {
+        'whole_body': {True, False},
+        'kinetics': set(PARAMETERS.keys()),
+    }
+    _default_state = {
+        'whole_body': False,
+        'kinetics': '2CF', 
+    }        
+    def _inputs(self) -> set:
+        model = self._state['kinetics']
+        inputs = set(PARAMETERS[model])
+
+        if self._state['whole_body']:
+            inputs -= {'F_b_ki', 'F_p_ki'}
+            inputs |= {'fCO_ki', 'CO', 'vol_ki', 'H'}
+        return deepcopy(inputs)
+    
+    def _run(self, p):
+        H = p['H'] if 'H' in p else 0.45 # TODO: This needs to be set elsewhere
+
+        def add_derived(p):
+            # ['F_p', 'v_p', 'FF']
+            # Vascular
+            p['F_b_ki'] = div(p['F_p_ki'], 1 - H)
+            p['T_b_ki'] = div(p['v_p_ki'], p['F_p_ki'])
+            if self._state['whole_body']: 
+                p['BF_ki'] = div(p['F_p_ki'] * p['vol_ki'], 1 - H)
+                p['PF_ki'] = p['F_p_ki'] * p['vol_ki']
+
+            # Tubular
+            p['F_u'] = p['FF'] * p['F_p_ki']
+            p['E_ki'] = div(p['F_u'], p['F_p_ki'] + p['F_u'])
+            p['T_p_ki'] = div(p['v_p_ki'], p['F_p_ki'] + p['F_u'])
+            if self._state['whole_body']:
+                p['GFR'] = p['F_u'] * p['vol_ki']  
+
+        if self._state['whole_body']:
+            p['F_b_ki'] = p['fCO_ki'] * p['CO'] / p['vol_ki']
+            p['F_p_ki'] = p['F_b_ki'] * (1 - H)
+
+        if self._state['kinetics'] in ['2CF', '2PF', 'PCF', 'CPF', 'CCF', 'PCCF', '2CFU', '2PFU', 'FN']:
+            add_derived(p)
+
+        if self._state['kinetics'] in ['HF', 'HFU'] and self._state['whole_body']:
+            p['FF'] = div(p['F_u'], p['F_p_ki'])
+            add_derived(p)
+
+        return p
+
+    def _outputs(self) -> set:
+        o = set() 
+        if self._state['whole_body']:
+            o |= {'F_b_ki', 'F_p_ki'}
+
+        if self._state['kinetics'] in ['2CF', '2PF', 'PCF', 'CPF', 'CCF', 'PCCF', '2CFU', '2PFU', 'FN']:
+            o |= {'F_b_ki', 'T_b_ki', 'F_u', 'E_ki', 'T_p_ki'}
+            if self._state['whole_body']: 
+                o |= {'BF_ki', 'PF_ki', 'GFR'}
+
+        if self._state['kinetics'] in ['HF', 'HFU'] and self._state['whole_body']:
+            o |= {'FF'}
+            o |= {'F_b_ki', 'T_b_ki', 'F_u', 'E_ki', 'T_p_ki'}
+            if self._state['whole_body']: 
+                o |= {'BF_ki', 'PF_ki', 'GFR'}
+
+        return o
+
+    def _data(self):
+        return quantity_data(self._inputs())
+
+
+class KineticsKidneys(Module):
+    _options = KineticsKidney._options
+    _default_state = KineticsKidney._default_state
+
+    def _init(self):
+        self._kidney = {}
+        for ki in ['lk', 'rk']:
+            iomap = {'F_p_ki':f'F_p_{ki}', 'F_b_ki':f'F_b_{ki}', 'v_p_ki':f'v_p_{ki}', 'F_u':f'F_u_{ki}', 'FF':f'FF_{ki}'}
+            imap = iomap | {'D_p_ki':f'D_p_{ki}', f'T_u':f'T_u_{ki}', 'h_u':f'h_u_{ki}', 'vol_ki':f'vol_{ki}', 'fCO_ki':f'fCO_{ki}'}
+            omap = iomap | {'GFR':f'GFR_{ki}', 'PF_ki':f'PF_{ki}', 'BF_ki':f'BF_{ki}', 'T_b_ki':f'T_b_{ki}', 'T_p_ki':f'T_p_{ki}', 'E_ki':f'E_{ki}'}
+            self._kidney[ki] = KineticsKidney().map(imap=imap, omap=omap)  
+
+    def _set(self, state):
+        for ki in ['lk', 'rk']:
+            self._kidney[ki].set(state)
+
+    def _inputs(self) -> set:
+        i = set()
+        for ki in ['lk', 'rk']:
+            i |= self._kidney[ki].inputs
+        if self._state['whole_body']:
+            i -= {'fCO_lk', 'fCO_rk'}
+            i |= {'DRPF', 'fCO_ki'}
+        return i
+    
+    def _run(self, p):
+        if self._state['whole_body']:
+            p['fCO_lk'] = p['fCO_ki'] * p['DRPF']
+            p['fCO_rk'] = p['fCO_ki'] * (1 - p['DRPF'])
+
+        for ki in ['lk', 'rk']:
+            p |= self._kidney[ki].run(p)
+
+        if self._state['whole_body']: 
+            p['PF_ki'] = p['PF_rk'] + p['PF_lk']
+            p['BF_ki'] = p['BF_rk'] + p['BF_lk']
+            p['GFR'] = p['GFR_rk'] + p['GFR_lk']
+            p['DRF'] = p['GFR_lk'] / p['GFR']
+
+        return p
+
+    def _outputs(self) -> set:
+        o = set()
+        if self._state['whole_body']:
+            o |= {'fCO_lk', 'fCO_rk', 'PF_ki', 'BF_ki', 'GFR', 'DRF'}
+        for ki in ['lk', 'rk']:
+            o |= self._kidney[ki].outputs
+
+        return o
+
+    def _data(self):
+        return quantity_data(self._inputs())
+    
 
 class RelaxivityKidney(Module):
     _options = { 

@@ -156,7 +156,7 @@ class InverseCortMed(Module):
             c_ar = self._sig2conc.run(p | {'S': p['S_ar'], 'R1b': p['R1_b']})['C']
             p['c_ar'] = np.interp(t, p['tS_ar'], c_ar) 
 
-    def _pfree(self):
+    def pfree(self):
         inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         if not self._state['calibrate']:

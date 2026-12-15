@@ -280,6 +280,9 @@ from dcmri.modules_tissues.liver import (
     WaterExchangeLiver,
 )
 from dcmri.modules_tissues.kidney import (
+    KineticsCortMed,
+    KineticsKidney,
+    KineticsKidneys,
     RelaxivityKidney,
     WaterExchangeKidney,
 )

@@ -12,6 +12,9 @@ STATES_SAMPLE = 1e4
 TISSUE = [
     dc.KineticsTissueX,
     dc.KineticsLiver,
+    dc.KineticsKidney,
+    dc.KineticsKidneys,
+    dc.KineticsCortMed,
     dc.RelaxivityGeneric,
     dc.RelaxivityArtery,
     dc.RelaxivityKidney,
@@ -22,7 +25,6 @@ TISSUE = [
     dc.WaterExchangeKidney,
     dc.WaterExchangeLiver,
     dc.WaterExchangeTissueX,
-    
 ]
 KINETICS = [
     dc.Flux,

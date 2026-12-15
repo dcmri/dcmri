@@ -181,7 +181,7 @@ class InverseAortaPortalLiver(Module):
                 p[f"Scal_{roi}"] = p[f"S_{roi}"][..., :p['nb']]
                 p[f'iScal_{roi}'] = np.arange(p['nb'])
 
-    def _pfree(self):
+    def pfree(self):
         inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         pfree |= {'BAT'}
@@ -196,9 +196,9 @@ class InverseAortaPortalLiver(Module):
 
         # Initialize pfree if needed
         if p['pfree'] is None:
-            p['pfree'] = self._pfree() 
+            p['pfree'] = self.pfree() 
         else:
-            p['pfree'] = p['pfree'] | {'BAT': Qty('BAT').bounds}
+            p['pfree'] |= {'BAT': Qty('BAT').bounds}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse

@@ -91,7 +91,7 @@ class InverseAortaLiver(Module):
                     p[f'tS_{roi}'] = p[f'tS_{roi}'][p[f'iStrig_{roi}']]  
                     p[f'S_{roi}'] = p[f'S_{roi}'][:, :, p[f'iStrig_{roi}']] 
 
-    def _pfree(self):
+    def pfree(self):
         inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p).group=='physiological'}
         pfree |= {'BAT'}
@@ -118,15 +118,15 @@ class InverseAortaLiver(Module):
 
         # Initialize pfree if needed
         if p['pfree'] is None:
-            p['pfree'] = self._pfree() 
+            p['pfree'] = self.pfree() 
         else:
-            p['pfree'] = p['pfree'] | {'BAT': Qty('BAT').bounds}
+            p['pfree'] |= {'BAT': Qty('BAT').bounds}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
         signal = tuple([p[f'S_{roi}'].reshape(-1) for roi in ROIS])
         output = train_brute(self._predict, signal, p, p['pfree'], **kwargs)
-        output['pars'] = self._pder(p | output['popt'])
+        output['popt'] = self._pder(p | output['popt'])
 
         return output
 
@@ -145,7 +145,7 @@ class InverseAortaLiver(Module):
         return inputs  
     
     def _outputs(self) -> set:
-        return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+        return {'popt', 'psdev', 'pcov', 'loss'}
 
     def _data(self):
         return quantity_data(self._inputs())
@@ -169,7 +169,7 @@ class InverseAortaLiver(Module):
         return p if data is None else p | data
 
     def _plot(self, data: dict=None, results:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
-        p = data | results['pars']
+        p = data | results['popt']
         
         # Not an input parameter but required by forward model
         if 'BAT' in results['popt']:

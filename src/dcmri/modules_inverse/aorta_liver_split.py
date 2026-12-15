@@ -172,7 +172,6 @@ class InverseAortaLiverSplit(Module):
         )
 
     def _preproc(self, p):
-
         # Derive simulation timings
         for scan in SCANS:
             p[f'tstart_{scan}'] = min([p[f'tS_{scan}_{roi}'][0] for roi in ROIS])
@@ -201,7 +200,7 @@ class InverseAortaLiverSplit(Module):
                         p[f'tS_{scan}_{roi}'] = p[f'tS_{scan}_{roi}'][p[f'iStrig_{scan}_{roi}']]  
                         p[f'S_{scan}_{roi}'] = p[f'S_{scan}_{roi}'][:, :, p[f'iStrig_{scan}_{roi}']]     
 
-    def _pfree(self):
+    def pfree(self):
         inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p, quantities=self._quant).group=='physiological'}
         pfree |= {p for p in ['BAT', 'BAT_1', 'BAT_2'] if p in inputs}
@@ -243,7 +242,7 @@ class InverseAortaLiverSplit(Module):
 
         # Initialize pfree if needed
         if p['pfree'] is None:
-            p['pfree'] = self._pfree() 
+            p['pfree'] = self.pfree() 
         else:
             p['pfree'] |= {k: Qty(k, quantities=self._quant).bounds for k in {'BAT', 'BAT_1', 'BAT_2'}}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
@@ -253,7 +252,7 @@ class InverseAortaLiverSplit(Module):
 
         # output = train_bat(self._predict, time, signal, p, p['pfree'], bats=bats, **kwargs)
         output = train_brute(self._predict, signal, p, p['pfree'], **kwargs)
-        output['pars'] = self._pder(p | output['popt'])
+        output['popt'] = self._pder(p | output['popt'])
 
         return output
 
@@ -277,7 +276,7 @@ class InverseAortaLiverSplit(Module):
         return inputs  
     
     def _outputs(self) -> set:
-        return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+        return {'popt', 'psdev', 'pcov', 'loss'}
 
     def _data(self):
         return quantity_data(self._inputs())
@@ -308,7 +307,7 @@ class InverseAortaLiverSplit(Module):
         return p if data is None else p | data
 
     def _plot(self, data: dict=None, results:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
-        p = data | results['pars']
+        p = data | results['popt']
 
         # Not an input parameter but required by forward model
         if self._state['estimate_bat'] != 'none':

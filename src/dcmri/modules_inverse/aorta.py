@@ -171,7 +171,7 @@ class InverseAorta(Module):
         if p['pfree'] is None:
             p['pfree'] = self.pfree() 
         else:
-            p['pfree'] = p['pfree'] | {'BAT': Qty('BAT').bounds}
+            p['pfree'] |= {'BAT': Qty('BAT').bounds}
         p['pfree'] = update_bounds(p['pfree'], value=p)
 
         # Compute inverse

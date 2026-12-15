@@ -2,14 +2,18 @@ import numpy as np
 
 from dcmri.core.module import Module, InvalidState
 from dcmri.core.quantity import quantity_data
+
 from dcmri.functions_kinetics.blocks import flux_plug
 from dcmri.functions_dro.aif import aif_tristan_rat
-from dcmri.modules_kinetics_flux import FluxAorta
 import dcmri.functions_kinetics.kidney as pk_kidney
 import dcmri.functions_kinetics.tissue as pk_tissue
 import dcmri.functions_kinetics.liver as pk_liver
 import dcmri.functions_kinetics.blocks as blocks
 import dcmri.functions_kinetics.tissue_ls as pk_ls
+
+from dcmri.modules_tissues.kidney import KineticsKidneys
+from dcmri.modules_tissues.liver import KineticsLiver
+from dcmri.modules_kinetics_flux import FluxAorta
 
     
 class Conc(Module):
@@ -194,7 +198,7 @@ class ConcLiver(Module):
         # Input function
         if self._state['input'] == 'tristan_rat':
             tC_li = np.arange(0, data['tmax'], data['dt'])
-            # This replicates the old behaviour
+            # This replicates the old behaviour with fixed input
             # data['ci_li'] = aif_tristan_rat(tC_li, BAT=data['BAT'], duration=data['duration'])
             # Update:
             data['ci_li'] = aif_tristan_rat(tC_li, BAT=data['BAT'], duration=data['duration'], k_e2h=data['k_e2h'])
@@ -268,7 +272,7 @@ class ConcAortaLiver(Module):
             
             # Liver extraction fraction
             Fp = data['fCO_li'] * data['CO'] * (1 - data['H']) / data['vol_li']
-            El = self.deriv('E_li', data | {'F_p_li': Fp})    
+            El = self._E_li(data | {'F_p_li': Fp})    
             
             # Compute aorta flux
             data |= {
@@ -311,33 +315,32 @@ class ConcAortaLiver(Module):
         data |= self._flux_aorta.dummy_data()
         return data
 
-    def deriv(self, parameter, data): # Helper - not very elegant but works ok
-        if parameter=='E_li':
-            if 'EC' in self._state['liver']:
-                return 0
-            
-            if 'HF' in self._state['liver']:
-                if self._state['non_stationary'] in ['U', 'UE']:
-                    t = np.arange(0, data['tmax'], data['dt'])
-                    k_e2h = data['ki_e2h'] + (data['kf_e2h'] - data['ki_e2h']) * t / t.max()
-                else:
-                    k_e2h = data['k_e2h']
-                return k_e2h / (k_e2h + data['F_p_li'])
-            
-            if self._state['non_stationary'] in [None, 'E']:
-                if 'E_li' in data:
-                    return data['E_li']
-            
-            if 'ICK' in self._state['liver']:
-                if self._state['non_stationary'] in ['U', 'UE']:
-                    t = np.arange(0, data['tmax'], data['dt'])
-                    k_e2h = data['ki_e2h'] + (data['kf_e2h'] - data['ki_e2h']) * t / t.max()
-                else:
-                    k_e2h = data['k_e2h']
-                return k_e2h / (k_e2h + data['F_p_li'])
+    def _E_li(self, data): # Helper - not very elegant but works ok
+        if 'EC' in self._state['liver']:
+            return 0
+        
+        if 'HF' in self._state['liver']:
+            if self._state['non_stationary'] in ['U', 'UE']:
+                t = np.arange(0, data['tmax'], data['dt'])
+                k_e2h = data['ki_e2h'] + (data['kf_e2h'] - data['ki_e2h']) * t / t.max()
+            else:
+                k_e2h = data['k_e2h']
+            return k_e2h / (k_e2h + data['F_p_li'])
+        
+        if self._state['non_stationary'] in [None, 'E']:
+            if 'E_li' in data:
+                return data['E_li']
+        
+        if 'ICK' in self._state['liver']:
+            if self._state['non_stationary'] in ['U', 'UE']:
+                t = np.arange(0, data['tmax'], data['dt'])
+                k_e2h = data['ki_e2h'] + (data['kf_e2h'] - data['ki_e2h']) * t / t.max()
+            else:
+                k_e2h = data['k_e2h']
+            return k_e2h / (k_e2h + data['F_p_li'])
 
-            t = np.arange(0, data['tmax'], data['dt'])
-            return data['Ei_li'] + (data['Ef_li'] - data['Ei_li']) * t / t.max()
+        t = np.arange(0, data['tmax'], data['dt'])
+        return data['Ei_li'] + (data['Ef_li'] - data['Ei_li']) * t / t.max()
 
 
 class ConcAortaPortalLiver(Module):
@@ -401,29 +404,25 @@ class ConcKidney(Module):
         'kinetics': '2CF',
     }
     def _inputs(self) -> set:
-        imap = {'F_p':'F_p_ki', 'v_p': 'v_p_ki', 'D_p': 'D_p_ki'}
-        inputs = {imap.get(i, i) for i in pk_kidney.PARAMETERS[self._state['kinetics']]}
+        inputs = set(pk_kidney.PARAMETERS[self._state['kinetics']])
         inputs |= {'c_ar', 'T_ar', 'dt'}
         return inputs
     
     def _outputs(self) -> set:
-        return {'tC_ki', 'C_ki', 'ci_ki', 'F_u'}
+        return {'tC_ki', 'C_ki', 'ci_ki'}
+        #return {'tC_ki', 'C_ki', 'ci_ki', 'F_u'}
     
     def _run(self, data: dict=None):
         func = 'conc_kidney_' + self._state['kinetics'].lower()   
         kidney_conc = getattr(pk_kidney, func)
 
-        imap = {'F_p_ki':'F_p', 'v_p_ki': 'v_p', 'D_p_ki': 'D_p'}
-        pk = {imap.get(k, k): v for k, v in data.items() if k not in ['c_ar', 'T_ar']} 
+        pk = {k: v for k, v in data.items() if k not in ['c_ar', 'T_ar']} 
 
         ci_k = flux_plug(data['c_ar'], T=data['T_ar'], dt=data['dt'])
         C_ki = kidney_conc(ci_k, **pk)
         tC_ki = data['dt'] * np.arange(C_ki.shape[1])
 
-        results = {'tC_ki':tC_ki, 'ci_ki':ci_k, 'C_ki':C_ki}
-        results['F_u'] = data['F_u'] if 'F_u' in data else data['FF'] * data['F_p_ki']
-
-        return results
+        return {'tC_ki':tC_ki, 'ci_ki':ci_k, 'C_ki':C_ki}
 
     def _data(self):
         return quantity_data(self._inputs())
@@ -455,75 +454,60 @@ class ConcAortaKidneys(Module):
         'veins': None,
     }
     def _init(self):
+        self._dpars = KineticsKidneys().map(smap={'kinetics':'kidneys'}).set({'whole_body': True})
         self._flux_aorta = FluxAorta()
         self._conc_lk = ConcKidney().map(
+            smap={'kinetics':'kidneys'},
             imap={'T_ar':'T_lka', 'F_p_ki':'F_p_lk', 'v_p_ki':'v_p_lk', 'D_p_ki':'D_p_lk', 'F_u':'F_u_lk', 'FF':'FF_lk', 'T_u':'T_u_lk', 'h_u':'h_u_lk'}
         )
         self._conc_rk = ConcKidney().map(
+            smap={'kinetics':'kidneys'},
             imap={'T_ar':'T_rka', 'F_p_ki':'F_p_rk', 'v_p_ki':'v_p_rk', 'D_p_ki':'D_p_rk', 'F_u':'F_u_rk', 'FF':'FF_rk', 'T_u':'T_u_rk', 'h_u':'h_u_rk'}
         )
     def _set(self, state):
         kidney_vasc = pk_kidney.VASCULAR_MODEL[state['kidneys']]
-        self._flux_aorta.set(state | {'kidneys': kidney_vasc})
 
-        kidney_state = state | {'kinetics': state['kidneys']}
-        self._conc_lk.set(kidney_state)
-        self._conc_rk.set(kidney_state)
+        self._dpars.set(state)
+        self._flux_aorta.set(state | {'kidneys': kidney_vasc})
+        self._conc_lk.set(state)
+        self._conc_rk.set(state)
 
     def _inputs(self) -> set:
-        inputs = {'H', 'fCO_ki', 'DRPF', 'CO', 'vol_ao'}
+        #inputs = {'H', 'fCO_ki', 'DRPF', 'CO', 'vol_ao'}
+        inputs = {'H', 'vol_ao'}
+        inputs |= self._dpars.inputs
         inputs |= self._conc_lk.inputs
         inputs |= self._conc_rk.inputs
         inputs |= self._flux_aorta.inputs
         inputs |= {'E_li', 'vol_lk', 'vol_rk'}
-        inputs -= {'c_ar', 'F_p_lk', 'T_p_lk', 'vr_lk', 'F_p_rk', 'T_p_rk', 'vr_rk', 'vr_or'}
+        #inputs -= {'c_ar', 'F_p_lk', 'T_p_lk', 'vr_lk', 'F_p_rk', 'T_p_rk', 'vr_rk', 'vr_or'}
+        inputs -= (self._dpars.outputs - self._dpars.inputs)
+        inputs -= {'c_ar', 'vr_lk', 'vr_rk', 'vr_or'}
         return inputs
 
     def _outputs(self) -> set:
         outputs = self._flux_aorta.outputs
-        outputs |= {'F_u_lk', 'F_u_rk'}
+        outputs |= self._dpars.outputs
         for roi in ['ao', 'lk', 'rk']:
-            outputs |= {f'F_b_{roi}', f'ci_{roi}', f'C_{roi}'}
+            outputs |= {f'ci_{roi}', f'C_{roi}'}
         return outputs
     
     def _run(self, data: dict=None):
         # Derived parameters
-        fco_lk = data['fCO_ki'] * data['DRPF']
-        fco_rk = data['fCO_ki'] * (1 - data['DRPF'])
-        
-        Fp_lk = fco_lk * data['CO'] * (1 - data['H']) / data['vol_lk']
-        Fp_rk = fco_rk * data['CO'] * (1 - data['H']) / data['vol_rk']
-
-        FF_lk = data['F_u_lk'] / Fp_lk if 'HF' in self._state['kidneys'] else data['FF_lk']
-        FF_rk = data['F_u_rk'] / Fp_rk if 'HF' in self._state['kidneys'] else data['FF_rk']
-
-        E_lk = FF_lk / (1 + FF_lk) 
-        E_rk = FF_rk / (1 + FF_rk)
-
-        Fu_lk = data['F_u_lk'] if 'HF' in self._state['kidneys'] else FF_lk * Fp_lk
-        Fu_rk = data['F_u_rk'] if 'HF' in self._state['kidneys'] else FF_rk * Fp_rk
-
-        T_p_lk = data['v_p_lk'] / Fp_lk
-        T_p_rk = data['v_p_rk'] / Fp_rk
-
-        # Extend data dictionary
+        data |= self._dpars.run(data)
         data |= {
-            'F_u_lk': Fu_lk, # This is not great to output variables that can also be inputs. Move to separate pder module
-            'F_u_rk': Fu_rk,
-            'F_p_lk': Fp_lk,
-            'F_p_rk': Fp_rk,
-            'T_p_lk': T_p_lk,
-            'T_p_rk': T_p_rk,
-            'vr_lk': fco_lk * (1 - E_lk),
-            'vr_rk': fco_rk * (1 - E_rk),
+            'vr_lk': data['fCO_lk'] * (1 - data['E_lk']),
+            'vr_rk': data['fCO_rk'] * (1 - data['E_rk']),
             'vr_or': (1 - data['fCO_ki']) * (1 - data['E_li']),
         }
         # Aorta flux
         data |= self._flux_aorta.run(data)
 
-        # Kidney concentration
+        # Kidney input
         cb = data['J_ao'] / data['CO']
         data['c_ar'] = cb / (1 - data['H'])
+
+        # Kidney concentration
         lk = self._conc_lk.run(data)
         rk = self._conc_rk.run(data)
 
@@ -535,11 +519,9 @@ class ConcAortaKidneys(Module):
             'ci_ao': C_a,
             'C_ao': C_a, 
             
-            'F_b_lk': fco_lk * data['CO'] / data['vol_lk'],
             'ci_lk': cb.reshape(1, -1),
             'C_lk': lk['C_ki'], 
             
-            'F_b_rk': fco_rk * data['CO'] / data['vol_rk'],
             'ci_rk': cb.reshape(1, -1),
             'C_rk': rk['C_ki'],
         }
@@ -550,6 +532,7 @@ class ConcAortaKidneys(Module):
     
     def _dummy_data(self):
         data = self._data()
+        data |= self._dpars.dummy_data()
         data |= self._flux_aorta.dummy_data()
         data |= self._conc_lk.dummy_data()
         data |= self._conc_rk.dummy_data()
@@ -566,8 +549,7 @@ class ConcCortMed(Module):
         'kinetics': '7C'
     }
     def _inputs(self) -> set:
-        imap = {'F_p':'F_p_ki'}
-        inputs = {imap.get(i, i) for i in pk_kidney.CM_PARAMETERS[self._state['kinetics']]}
+        inputs = set(pk_kidney.CM_PARAMETERS[self._state['kinetics']])
         inputs |= {'c_ar', 'T_ar', 'dt'}
         return inputs
     
@@ -575,10 +557,9 @@ class ConcCortMed(Module):
         return {'tC', 'ci_ki', 'C_kc', 'C_km'}
     
     def _run(self, data: dict=None):
-        imap = {'F_p_ki':'F_p'}
-        pk = {imap.get(k, k): v for k, v in data.items() if k not in ['c_ar', 'T_ar']} 
-
         ci_k = flux_plug(data['c_ar'], T=data['T_ar'], dt=data['dt'])
+
+        pk = {k: v for k, v in data.items() if k not in ['c_ar', 'T_ar']} 
         if self._state['kinetics'] == '7C':
             Ccor, Cmed = pk_kidney.conc_kidney_cm9(ci_k, **pk)
 

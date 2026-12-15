@@ -132,23 +132,23 @@ class KineticsLiver(Module):
         if self._state['whole_body']: 
             o |= {'F_b_li', 'F_p_li'}
 
-        if {'F_p_li', 'Ei_li', 'Ef_li'}.issubset(i):
+        if {'F_p_li', 'Ei_li', 'Ef_li'}.issubset(i | o):
             o |= {'ki_e2h', 'kf_e2h'}
 
-        if {'Ei_li', 'Ef_li'}.issubset(i):
+        if {'Ei_li', 'Ef_li'}.issubset(i | o):
             o |= {'E_li'}
 
-        if {'ki_e2h', 'kf_e2h'}.issubset(i):
+        if {'ki_e2h', 'kf_e2h'}.issubset(i | o):
             o |= {'k_e2h', 'kc_e2h'}
 
-        if {'Ti_h', 'Tf_h'}.issubset(i):
+        if {'Ti_h', 'Tf_h'}.issubset(i | o):
             o |= {'T_h'}
         
-        if {'Ti_h', 'Tf_h', 'v_e_li'}.issubset(i):
+        if {'Ti_h', 'Tf_h', 'v_e_li'}.issubset(i | o):
             o |= {'ki_h2b', 'kf_h2b'}
 
         # Dual-inlet models
-        if {'F_p_li', 'ffa'}.issubset(i):
+        if {'F_p_li', 'ffa'}.issubset(i | o):
             o |= {'F_p_ar', 'F_p_pv'}
 
         if self._state['kinetics'] in ['1I-EC', '2I-EC']:

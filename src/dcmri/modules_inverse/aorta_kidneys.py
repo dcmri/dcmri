@@ -145,10 +145,12 @@ import matplotlib.pyplot as plt
 
 from dcmri.core.module import Module
 from dcmri.core.quantity import Qty, quantity_data, print_quantities, update_bounds
+
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.kidney import dpars_kidney
 from dcmri.functions_inverse import estimate_bat
+
 from dcmri.modules_forward.aorta_kidneys import AortaKidneys as ForwardModel
+from dcmri.modules_tissues.kidney import KineticsKidneys
 
 options = deepcopy(ForwardModel._options) | {'estimate_bat': {'none', 'ttp', 'custom'}}
 options['bolus'].discard('dual') # Only meaningful for split protocols
@@ -165,9 +167,11 @@ class InverseAortaKidneys(Module):
         'E_li': {'init': 0.0, 'bounds': (0.0, 1.0), 'name': 'extraction fraction in liver', 'unit': '', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
     def _init(self):
+        self._dpars = KineticsKidneys().map(smap={'kinetics':'kidneys'}).set({'whole_body':True})
         self._forward = ForwardModel()
 
     def _set(self, state:dict=None):
+        self._dpars.set(state)
         self._forward.set(state)
 
     def _predict(self, p):
@@ -212,7 +216,7 @@ class InverseAortaKidneys(Module):
     def _pder(self, p: dict, popt:dict):
         data = p | popt
         p = {k: v for k, v in data.items() if Qty(k).group in ['physiological', 'whole-body']}
-        p = dpars_kidney(p, kinetics=self._state['kidneys'])
+        p |= self._dpars.run(p)
         p |= {k: v for k, v in data.items() if Qty(k).name == 'BAT'}
         return p | popt
 
@@ -225,14 +229,14 @@ class InverseAortaKidneys(Module):
 
         if p['pfree'] is None:
             p['pfree'] = self.pfree() 
-        else:
-            p['pfree'] = p['pfree'] | {'BAT': Qty('BAT').bounds}
+        # else:
+        #     p['pfree'] = p['pfree'] | {'BAT': Qty('BAT').bounds}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
 
         # Compute inverse
         signal = tuple([p[f'S_{roi}'].reshape(-1) for roi in ROIS])
         output = train_brute(self._predict, signal, p, p['pfree'], **kwargs)
-        output['pars'] = self._pder(p, output['popt'])
+        output['popt'] = self._pder(p, output['popt'])
 
         return output
 
@@ -251,7 +255,7 @@ class InverseAortaKidneys(Module):
         return inputs  
     
     def _outputs(self) -> set:
-        return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+        return {'popt', 'psdev', 'pcov', 'loss'}
 
     def _data(self):
         data = quantity_data(self._inputs())
@@ -307,8 +311,8 @@ class InverseAortaKidneys(Module):
         plot_data(pred['tS_rk'], pred['S_rk'], pred['tS_rk'][0] + p['tS_rk'], p['S_rk'], ax5, ['cornflowerblue', 'darkblue'])
 
         # Plot concentrations
-        v_b_lk = results['pars']['v_p_lk'] / (1 - results['pars']['H'])
-        v_b_rk = results['pars']['v_p_rk'] / (1 - results['pars']['H'])
+        v_b_lk = results['popt']['v_p_lk'] / (1 - results['popt']['H'])
+        v_b_rk = results['popt']['v_p_rk'] / (1 - results['popt']['H'])
 
         ax2.set_title('Concentration') 
         ax2.set(xlabel='Time (min)', ylabel='Concentration (mM)', xlim=xlim)
@@ -338,7 +342,7 @@ class InverseAortaKidneys(Module):
             plt.close(fig)
 
     def print(self, results, digits=None):
-        print_quantities(results['pars'], digits=digits)
+        print_quantities(results['popt'], digits=digits)
 
     def save(self, results:dict, filepath:str, subj='subject_id', study='study_id'):
         save_results(results, filepath, subj, study)

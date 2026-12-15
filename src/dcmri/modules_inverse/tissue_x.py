@@ -100,9 +100,9 @@ from dcmri.core.quantity import Qty, quantity_data, update_bounds
 from dcmri.core.sequences import sequence_repetition_time
 from dcmri.core.module import Module
 from dcmri.functions_utils.fit import train_brute, save_results, read_results, plot_pcov, plot_pvar
-from dcmri.functions_kinetics.tissue import dpars_tissue
 from dcmri.modules_forward.tissue_x import TissueX as ForwardModel
 from dcmri.modules_signal_to_conc import SignalToConc
+from dcmri.modules_tissues.tissue_x import KineticsTissueX
 
 options = deepcopy(ForwardModel._options) | {'aif': {'fixed', 'measured'}}
 default_state = deepcopy(ForwardModel._default_state) | {'aif': 'fixed', 'calibrate': True}
@@ -112,10 +112,12 @@ class InverseTissueX(Module):
     _default_state = default_state
 
     def _init(self):
+        self._dpars = KineticsTissueX()
         self._forward = ForwardModel()
         self._sig2conc = SignalToConc()
 
     def _set(self, state:dict=None):
+        self._dpars.set(state)
         self._forward.set(state)
         if state['aif'] == 'measured':
             self._sig2conc.set(state)
@@ -153,7 +155,7 @@ class InverseTissueX(Module):
 
     def _pder(self, data:dict):
         p = {k: v for k, v in data.items() if Qty(k).group in ['physiological', 'whole-body']}
-        p = dpars_tissue(p)
+        p |= self._dpars.run(p)
         return p
     
     def _run(self, p: dict, **kwargs) -> dict: 
@@ -166,7 +168,7 @@ class InverseTissueX(Module):
 
         # Compute inverse
         output = train_brute(self._predict, p['S'], p, p['pfree'], **kwargs) 
-        output['pars'] = self._pder(p | output['popt'])
+        output['popt'] = self._pder(p | output['popt'])
         return p | output # include c_ar
 
     def _inputs(self) -> set:
@@ -181,7 +183,7 @@ class InverseTissueX(Module):
         return inputs  
     
     def _outputs(self) -> set:
-        outputs = {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+        outputs = {'popt', 'psdev', 'pcov', 'loss'}
         if self._state['aif'] == 'measured':
             outputs |= {'c_ar'}
         return outputs
@@ -208,7 +210,6 @@ class InverseTissueX(Module):
 
     def _plot(self, data: dict=None, results:dict=None, xlim:list=None, fname:str=None, show=True):
         p = data | results['popt']
-
         self._preproc(p)
         pred = self._forward.run(p)
         
@@ -267,7 +268,7 @@ class InverseTissueX(Module):
     def plot_pvar(self, result: dict, fname: str = None, xlim: list = None, show=True):
         plot_pvar(result, fname, xlim, show)
 
-    def print(self, result: dict = None, data: dict = None):
+    def print(self, data: dict=None, result: dict=None):
         if result is None:
             result = self._run(data)
 
@@ -278,7 +279,7 @@ class InverseTissueX(Module):
         rows = []
         for par, rec in result['popt'].items():
             row = [par, Qty(par).unit, f'{rec:.4g}']
-            if data is not None:
+            if data is not None and par in data:
                 if np.isinf(data[par]):
                     err = 'nan'
                 elif data[par]==0:
@@ -287,6 +288,8 @@ class InverseTissueX(Module):
                     err = 100 * (rec - data[par]) / data[par]
                     err = f'{err:.1f} %'
                 row += [f'{data[par]:.4g}', err]
+            else:
+                row += ['', '']
             rows.append(row)
 
         # Column widths adapt to the longest entry in each column

@@ -217,7 +217,7 @@ class InverseAortaLiverDrug(Module):
                         p[f'tS_{scan}_{roi}'] = p[f'tS_{scan}_{roi}'][p[f'iStrig_{scan}_{roi}']]  
                         p[f'S_{scan}_{roi}'] = p[f'S_{scan}_{roi}'][:, :, p[f'iStrig_{scan}_{roi}']] 
 
-    def _pfree(self):
+    def pfree(self):
         inputs = self._forward.inputs
         pfree = {p for p in inputs if Qty(p, quantities=self._quant).group=='physiological'}
         pfree |= {'BAT_1', 'BAT_2'}
@@ -269,7 +269,7 @@ class InverseAortaLiverDrug(Module):
 
         # Initialize pfree if needed
         if p['pfree'] is None:
-            p['pfree'] = self._pfree() 
+            p['pfree'] = self.pfree() 
         else:
             p['pfree'] |= {k: Qty(k, quantities=self._quant).bounds for k in {'BAT_1', 'BAT_2'}}
         p['pfree'] = update_bounds(p['pfree'], value=p, all=False)
@@ -277,7 +277,7 @@ class InverseAortaLiverDrug(Module):
         # Compute inverse
         signal = (p['S_1_ao'], p['S_2_ao'], p['S_1_li'], p['S_2_li'])
         output = train_brute(self._predict, signal, p, p['pfree'], **kwargs)
-        output['pars'] = self._pder(p | output['popt'])
+        output['popt'] = self._pder(p | output['popt'])
 
         return output
 
@@ -299,7 +299,7 @@ class InverseAortaLiverDrug(Module):
         return inputs  
     
     def _outputs(self) -> set:
-        return {'popt', 'psdev', 'pcov', 'pars', 'loss'}
+        return {'popt', 'psdev', 'pcov', 'loss'}
 
     def _data(self):
         return quantity_data(self._inputs())
@@ -326,7 +326,7 @@ class InverseAortaLiverDrug(Module):
 
 
     def _plot(self, data: dict=None, results:dict=None, xlim:list=None, clim:list=None, fname:str=None, show=True):
-        p = data | results['pars']
+        p = data | results['popt']
 
         # Not an input parameter but required by forward model
         if self._state['estimate_bat'] != 'none':

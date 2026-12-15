@@ -2,21 +2,18 @@ import numpy as np
 from scipy.integrate import cumulative_trapezoid
 
 import dcmri as dc
-from dcmri.functions_kinetics.tissue import dpars_tissue
 
 
 def test_conc_tissue():
 
     p = {
         'v_b': 0.2,
-        'v_e': 0.2,
-    }
-    dpars_tissue(p)
-    p = {
-        'v_b': 0.2,
         'v_i': 0.2,
+        'H': 0.45,
     }
-    dpars_tissue(p)
+    p['v_p'] = (1 - p['H']) * p['v_b']
+    p['v_c'] = 1 - p['v_b'] - p['v_i']
+    p['v_ic'] = p['v_i'] + p['v_c']
 
     # conc_nxp
 
