@@ -220,7 +220,7 @@ def save_results(result:dict, filepath:str, subj='subject_id', study='study_id')
         dmr['rois'] = {}
         dmr['sdev'] = {}
 
-    for key, val in result['pars'].items():
+    for key, val in result['popt'].items():
         q = Qty(key)
         if isinstance(val, str):
             dmr['data'][key] = [q.desc, q.unit, 'str', q.group, q.dicom, q.osipi]
@@ -228,7 +228,7 @@ def save_results(result:dict, filepath:str, subj='subject_id', study='study_id')
             dmr['data'][key] = [q.desc, q.unit, 'float', q.group, q.dicom, q.osipi]
         dmr['pars'][subj, study, key] = val
 
-    for i, key in enumerate(result['popt']):
+    for i, key in enumerate(result['psdev']):
         q = Qty(key)
         if isinstance(val, str):
             dmr['data'][key] = [q.desc, q.unit, 'str', q.group, q.dicom, q.osipi]
@@ -245,15 +245,13 @@ def read_results(filepath:str):
     dmr = pydmr.read(filepath)
     result = {}
 
-    result['pars'] = {}
+    result['popt'] = {}
     for (subj, study, key), val in dmr['pars'].items():
-        result['pars'][key] = val
+        result['popt'][key] = val
 
     result['psdev'] = {}
-    result['popt'] = {}
     for (subj, study, key), val in dmr['sdev'].items():
         result['psdev'][key] = val
-        result['popt'][key] = result['pars'][key]
 
     pcov = []
     for (subj, study, key), val in dmr['rois'].items():
@@ -340,7 +338,7 @@ def plot_pvar(result, fname: str = None, xlim: list = None, show=True):
     values = result['popt']
     sdevs = result['psdev']
 
-    names = sorted(values.keys(), key=str.lower)
+    names = sorted(sdevs.keys(), key=str.lower)
     rel = np.array([sdevs[k] / abs(values[k]) for k in names])  # normalized sdev
     y = np.arange(len(names))
 

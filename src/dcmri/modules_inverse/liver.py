@@ -20,7 +20,7 @@ class InverseLiver(Module):
     _default_state = default_state
 
     def _init(self):
-        self._dpars = KineticsLiver().map(smap={'kinetics':'liver'}).set({'whole_body': True})
+        self._dpars = KineticsLiver()#.map(smap={'kinetics':'liver'})# .set({'whole_body': True})
         self._forward = ForwardModel()
 
     def _set(self, state:dict=None):

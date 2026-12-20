@@ -189,6 +189,7 @@ class ConcLiver(Module):
         # Model parameters and function
         kin, ns = self._state['kinetics'], self._state['non_stationary']
         params = {k: v for k, v in data.items() if k in pk_liver.PARAMETERS[kin, ns]}
+        params['dt'] = data['dt']
 
         func = 'conc_liver_' + kin.lower().replace('-', '_')
         if ns != None:
@@ -274,7 +275,7 @@ class ConcAortaLiver(Module):
             Fp = data['fCO_li'] * data['CO'] * (1 - data['H']) / data['vol_li']
             El = self._E_li(data | {'F_p_li': Fp})    
             
-            # Compute aorta flux
+            # Data required by aorta flux and liver conc
             data |= {
                 'vr_li': data['fCO_li'] * (1 - El),
                 'vr_or': (1 - data['fCO_li']) * (1 - data['E_ki']),
@@ -283,9 +284,9 @@ class ConcAortaLiver(Module):
                 # by Fp instead of (k_e2h + Fp)
                 'T_e_li': data['v_e_li'] / Fp,
 
-                # Extra outputs - not required by flux_aorta
+                # Extra outputs - Fp required by liver conc
                 'F_p_li': Fp,
-                'F_b_li': Fp / (1 - data['H']),
+                'F_b_li': Fp / (1 - data['H']), # Needed?
             }
 
         data |= self._flux_aorta.run(data)

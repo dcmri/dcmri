@@ -124,6 +124,9 @@ class KineticsLiver(Module):
             p['F_p_la'] = p['ffa'] * p['F_p_li']
             p['F_p_pv'] = (1 - p['ffa']) * p['F_p_li']
 
+        if {'k_e2h', 'vol_li'}.issubset(p):
+            p['CL_p'] = p['k_e2h'] * p['vol_li']
+
         return p
 
     def _outputs(self) -> set:
@@ -171,6 +174,9 @@ class KineticsLiver(Module):
 
         if self._state['kinetics'] in ['2I-EC', '2I-IC', '2I-IC-U']:
             o |= {'F_p_la', 'F_p_pv'}
+
+        if {'k_e2h', 'vol_li'}.issubset(i | o):
+            o |= {'CL_p'}
 
         return o
 

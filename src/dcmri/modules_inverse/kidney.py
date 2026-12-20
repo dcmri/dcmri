@@ -109,7 +109,7 @@ class InverseKidney(Module):
         'T_ar': {'init': 0, 'bounds': (0.0, 10), 'name': 'arterial mean transit time', 'unit': 'sec', 'group': 'physiological', 'dicom_key': None, 'osipi_key': None},
     }
     def _init(self):
-        self._dpars = KineticsKidney().map(smap={'kinetics':'kidneys'}) #  +set WB
+        self._dpars = KineticsKidney()#.map(smap={'kinetics':'kidneys'}) 
         self._forward = ForwardModel()
         self._sig2conc = SignalToConc()
 

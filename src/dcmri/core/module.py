@@ -13,15 +13,40 @@ class InvalidState(Exception):
 
 
 class Module:
+    """Abstract base class for configurable and modular model functions
+
+    See :ref:`modules-guide` for more detail on modules, what they are for
+    and how to use them.
+
+    Example
+    -------
+    Define a module that adds two numbers:
+
+    .. jupyter-execute::
+
+        import dcmri as dc
+
+        class Add(dc.Module):
+            def _inputs(self):
+                return {'x_1', 'x_2'}
+            def _outputs(self):
+                return {'y'}
+            def _run(self, data):
+                return {'y': data['x_1'] + data['x_2']}
+
+    Run the module on data:
+
+    .. jupyter-execute::
+
+        data = {'x_1': 1, 'x_2': 2}
+        Add().run(data)
+    """
+
     #: Required: dictionary of valid state options.
     _options = {}
 
     #: Required: Dictionary with default state.
     _default_state = {}
-
-    # # Required: Sets of all in- and outputs
-    # _all_inputs = {}
-    # _all_outputs = {}
 
     def __init__(self):
         # Maps and states are not available to use in init
